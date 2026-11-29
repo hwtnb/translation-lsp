@@ -15,30 +15,32 @@
    ollama pull hf.co/pfnet/plamo-3-translate-2b-GGUF:Q4_K_M
    ```
 
-3. Zedの設定の `lsp.translation-lsp.initialization_options` に、プロバイダーを書きます。
+3. エディターでプロバイダーを設定します（`model` は `ollama list` に出る名前です。キーは要りません）。
 
-   ```json
-   {
-     "lsp": {
-       "translation-lsp": {
-         "initialization_options": {
-           "target_language": "ja",
-           "provider": {
-             "name": "plamo_translate",
-             "base_url": "http://localhost:11434/v1",
-             "model": "hf.co/pfnet/plamo-3-translate-2b-GGUF:Q4_K_M"
+   - **Zed:** `settings.json` の `lsp.translation-lsp.initialization_options` にプロバイダーを書きます。
+
+     ```json
+     {
+       "lsp": {
+         "translation-lsp": {
+           "initialization_options": {
+             "target_language": "ja",
+             "provider": {
+               "name": "plamo_translate",
+               "base_url": "http://localhost:11434/v1",
+               "model": "hf.co/pfnet/plamo-3-translate-2b-GGUF:Q4_K_M"
+             }
            }
          }
        }
      }
-   }
-   ```
+     ```
 
-   `model` は、`ollama list` に出るモデルの名前です。キーは要りません。
+   - **VS Code:** `translationLsp.provider.name` で `PLaMo Translate` を選び、`translationLsp.provider.baseUrl` に `http://localhost:11434/v1`、`translationLsp.provider.model` に `hf.co/pfnet/plamo-3-translate-2b-GGUF:Q4_K_M` を設定します。
 
-4. この拡張機能を使う文書で、コマンドパレットから `editor: restart language server` を実行します。
+4. 言語サーバーを再起動します（Zedは `editor: restart language server`、VS Codeは通知の「再起動」または `Translation LSP: 言語サーバーを再起動`）。
 
-`initialization_options` のほかの設定は、[設定](../configuration.md)のとおりに働きます。
+ほかの設定は[設定](../configuration.md)のとおりに働きます。
 
 ### LM Studio
 
@@ -52,13 +54,15 @@
 }
 ```
 
+VS Codeでは、`translationLsp.provider.baseUrl` に `http://localhost:1234/v1`、`translationLsp.provider.model` に `plamo-3-translate-2b` を設定します。
+
 ## 設定項目
 
-| 設定 | 既定値 | 規則 |
-| --- | --- | --- |
-| `provider.name` | なし | `"plamo_translate"` でこのプロバイダーを選びます。 |
-| `provider.base_url` | なし | 必須です。要求は、このURLの後ろに `/chat/completions` を付けたところへ送ります。[OpenAI互換API](openai-compatible.md#設定項目)の `provider.base_url` と同じ規則です。 |
-| `provider.model` | なし | 必須です。OpenAI互換APIの `provider.model` と同じ規則です。値は書かれたとおりに送ります。 |
+| Zed（`initialization_options`） | VS Code | 既定値 | 規則 |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | なし | `"plamo_translate"` でこのプロバイダーを選びます。 |
+| `provider.base_url` | `translationLsp.provider.baseUrl` | なし | 必須です。要求は、このURLの後ろに `/chat/completions` を付けたところへ送ります。[OpenAI互換API](openai-compatible.md#設定項目)の `provider.base_url` と同じ規則です。 |
+| `provider.model` | `translationLsp.provider.model` | なし | 必須です。OpenAI互換APIの `provider.model` と同じ規則です。値は書かれたとおりに送ります。 |
 
 このプロバイダーには、ほかの項目はありません。`effort` や `document` など、知らない項目は設定エラーです。タブ翻訳も同じモデルを使います。
 

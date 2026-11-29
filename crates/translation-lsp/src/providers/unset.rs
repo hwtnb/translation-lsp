@@ -55,7 +55,7 @@ const README: &str = concat!(
 const GUIDE: &str = "set-up-a-provider";
 /// The section of the README that sets up VS Code, the editor that opens
 /// settings of its own.
-const OWN_GUIDE: &str = "install-in-vs-code";
+const OWN_GUIDE: &str = "vs-code";
 
 /// The context of the provider that translates nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -234,10 +234,8 @@ mod tests {
         let english = headings(include_str!("../../../../README.md"));
         let japanese = headings(include_str!("../../../../README.ja.md"));
         assert_eq!(english.len(), japanese.len());
-        for (section, translated) in [
-            (GUIDE, "プロバイダーの設定"),
-            (OWN_GUIDE, "VS Codeに入れる"),
-        ] {
+        for (section, translated) in [(GUIDE, "プロバイダーの設定"), (OWN_GUIDE, "VS Code")]
+        {
             let index = english
                 .iter()
                 .position(|heading| anchor(heading) == section)

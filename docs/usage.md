@@ -6,7 +6,7 @@ This page describes how to request, read, cancel, retry, and delete translations
 
 ## Comment Hover
 
-Hover over a supported code comment, or place the cursor in it and run Zed's `editor: hover`. Adjacent line comments of the same kind and indentation are translated together; blank lines or code split the group. Each block comment is handled separately. Comment markers and one following ASCII space are removed from the text submitted for translation.
+Hover over a supported code comment, or place the cursor in it and open Hover (Zed: `editor: hover`; VS Code: `Show or Focus Hover`). Adjacent line comments of the same kind and indentation are translated together; blank lines or code split the group. Each block comment is handled separately. Comment markers and one following ASCII space are removed from the text submitted for translation.
 
 A block comment or a docstring of more than one line is also sent without its margin:
 
@@ -17,13 +17,15 @@ A block comment or a docstring of more than one line is also sent without its ma
 
 The lines keep their indentation relative to each other and the blank lines between them.
 
-With `source_language` set to `auto`, a comment already written in the target language gets no Hover. The model or the translation service decides this, as described under [Text already in the target language](#text-already-in-the-target-language); the server does not guess the language itself. The server keeps that answer like a translation, so repeated Hover requests over the same text reuse it until it is deleted. `Translate` in the CodeLens and the Code Actions always translate the comment.
+With `source_language` set to `auto`, a comment already written in the target language gets no Hover. The model or the translation service decides this, as described under [Text already in the target language](#text-already-in-the-target-language); the server does not guess the language itself. The server keeps that answer like a translation, so repeated Hover requests reuse it until it is deleted. `Translate` in the CodeLens and the Code Actions always translate the comment.
 
-Zed controls Hover placement and width. The extension cannot guarantee placement above the text or that the popup leaves all source text visible.
+The editor controls Hover placement and width. The extension cannot guarantee placement above the text or that the popup leaves all source text visible.
 
 ## Markdown selection
 
-With a provider ready, as described under [Set up a provider](../README.md#set-up-a-provider), and `features.automatic_selection` set to `true`, select Markdown prose and keep the selection stable. Translation starts in the background after the wait set by [`selection_debounce_ms`](configuration.md#timing); Hover over that range to read it. There is no background completion notification. With `source_language` set to `auto`, prose already written in the target language gets no Hover, as for [Comment Hover](#comment-hover); the Code Actions always translate it.
+With a provider ready, as described under [Set up a provider](../README.md#set-up-a-provider), and automatic selection enabled (`features.automatic_selection` / `translationLsp.features.automaticSelection`), select Markdown prose and keep the selection stable. Translation starts in the background after [`selection_debounce_ms`](configuration.md#timing); Hover over that range to read it. There is no background completion notification.
+
+With `source_language` set to `auto`, prose already written in the target language gets no Hover, as for [Comment Hover](#comment-hover); the Code Actions always translate it.
 
 Selections containing only code, link destinations, or whitespace do not start translation. A fragment that changes the interpretation of Markdown by cutting through a code delimiter or another protected span is also excluded. Include the complete delimiters when selecting, or use the manual action.
 
@@ -33,7 +35,7 @@ Selecting prose just to copy it can also send it for translation.
 
 To translate immediately or recover from a background failure, use the `Translate selection to …` Code Action. It shows `Translation ready. Hover over the selected text to view it.` when complete. It works in code and every other supported document, and is hidden when nothing is selected.
 
-The provider must be ready first. With the ChatGPT provider, connect or grant plan use through `ChatGPT account…`. With the Anthropic API or OpenAI API provider, save a key through `Anthropic API key…` or `OpenAI API key…`.
+The provider must be ready first. Connect your account or save a key from the provider's Code Action, as described under [Set up a provider](../README.md#set-up-a-provider).
 
 ## Looking up a word
 
@@ -56,7 +58,7 @@ Automatic Markdown selections, `Translate selection to …`, and `… and open i
 
 ## How Hover shows a translation
 
-Hover shows the title `Translation LSP` and, below a rule, the translation. With `hover.header` set to `false`, it shows only the translation. See [Hover](configuration.md#hover).
+Hover shows a header above the translation: in Zed, `Translation LSP` as a quote followed by a rule; in VS Code, a globe icon and `Translation LSP` without a quote, followed by a rule. With `hover.header` (`translationLsp.hover.header`) set to `false`, Hover shows only the translation. See [Hover](configuration.md#hover).
 
 The translation of a comment, of a selection in code, or of Plain Text shows as Markdown that keeps this formatting of the translation:
 
@@ -66,7 +68,7 @@ The translation of a comment, of a selection in code, or of Plain Text shows as 
 - emphasis with `*` and `**`, and text struck out with `~~`
 - links written as `[text](URL)` to a URL that the original text contains
 
-Every other character shows as written: `__init__`, `--verbose`, `\d+\.\d+`, `Vec<T>`, and `<!-- note -->` stay as they are, and quotes and `...` are not replaced with typographic ones. Each line break of the translation shows as a line break, and one blank line or more separates paragraphs. Spaces at the start of a line inside a paragraph do not show. A translation whose formatting cannot be kept this way shows its lines as written, without formatting.
+Every other character shows as written: `__init__`, `--verbose`, `\d+\.\d+`, `Vec<T>`, and `<!-- note -->` stay as they are, and quotes and `...` are not replaced with typographic ones. Each line break shows as a line break, and blank lines separate paragraphs. Spaces at the start of a line inside a paragraph do not show. A translation whose formatting cannot be kept shows its lines as written, without formatting.
 
 Links open only URLs that the original text contains: text in the source that addresses the model can make the translation contain links that the source does not have. A URL of the original ends before the punctuation of the sentence around it, such as `.` or an unmatched `)`. In the translation:
 
@@ -76,7 +78,7 @@ Links open only URLs that the original text contains: text in the source that ad
 
 Every other URL shows as text with an invisible word joiner (U+2060) after its `:`, and text copied from Hover includes it. URLs inside code show as written and are not links.
 
-With `hover.format` set to `"markdown"`, the translation of a Markdown document shows as its own Markdown. Its links and images stay when each destination is exactly one of the original, such as the same relative path, or starts with `#`.
+With `hover.format` (`translationLsp.hover.format`) set to `"markdown"`, the translation of a Markdown document shows as its own Markdown. Its links and images stay when each destination is exactly one of the original, such as the same relative path, or starts with `#`.
 
 If any other destination appears, or a URL that escapes or character references divide, such as `https&#58;//`, the translation shows in a code block as written instead. Its URLs written alone follow the rules above, and URLs in the text of an image are never links.
 
@@ -88,19 +90,19 @@ In Markdown or Plain Text, use `Translate selection to … and open in tab` to r
 
 A translation opened in a tab opens when it completes, within the time described under [Deadlines](behavior.md#deadlines); a long text gets no more time. Use the range or all-translations cancellation Code Actions to stop pending work. Editing or closing the source document also prevents the result from opening. With [`document_split`](configuration.md#document-split) enabled, a long text is sent in parts.
 
-Markdown translations open as temporary `.md` files. Run `markdown: open preview` from the Command Palette to see the rendered document and return to its source tab when needed. Plain Text translations open as `.txt` files. The extension leaves your normal Markdown opening preference unchanged. Existing translation tabs are snapshots. Edit the original and run the action again to obtain a new translation.
+Markdown translations open as temporary `.md` files, and Plain Text translations open as `.txt` files. Use your editor's Markdown preview to see the rendered document (Zed: `markdown: open preview`; VS Code: `Markdown: Open Preview`). The extension leaves your normal Markdown opening preference unchanged. Existing translation tabs are snapshots; edit the original and run the action again for a new translation.
 
-Use **Save As** to keep a translation before restarting the language server or closing Zed. The server removes its temporary files on normal shutdown; an abnormal exit can leave them in the system temporary directory. Saved copies are yours to keep.
+Use **Save As** to keep a translation before restarting the language server or closing the editor. The server removes its temporary files on normal shutdown; an abnormal exit can leave them in the system temporary directory. Saved copies are yours to keep.
 
 Relative links and images resolve from the temporary file location. To use the original relative paths, save the translation beside the source.
 
-A translation is model output. Text in the source that addresses the model can make the translation contain links and images that the source does not have. `markdown: open preview` loads images from their `http` and `https` URLs as it renders them, so the server named in such a URL can receive any text of the translation placed in the URL. When someone else wrote the source, read the translation tab as text before opening the preview.
+A translation is model output. Text in the source that addresses the model can make the translation contain links and images that the source does not have. A Markdown preview loads images from their `http` and `https` URLs as it renders them, so the server named in such a URL can receive text placed in the URL. When someone else wrote the source, read the translation tab as text before opening a preview.
 
 Reopening the same cached tab translation reuses its temporary file and focuses that document. If the file was deleted or its saved contents changed, the server creates a fresh file without overwriting it. A newly translated result gets a separate file. Temporary files are still removed on server exit; copies saved with Save As are preserved.
 
 ## CodeLens
 
-With `"code_lens": "on"` in Zed's settings, the server shows short commands on a line above text. Zed's default is `"off"`. Zed shows the commands of one line together, separated by `|`.
+CodeLens shows short commands on a line above text, separated by `|`. In Zed, enable it with `"code_lens": "on"` in `settings.json` (Zed's default is `"off"`). In VS Code, CodeLens is on by default.
 
 | Where | Line |
 | --- | --- |
@@ -108,7 +110,7 @@ With `"code_lens": "on"` in Zed's settings, the server shows short commands on a
 | A translated range | The first line of the translation, or the term and first meaning of a dictionary entry (such as `retain — 保持する`), up to 72 characters, then `Settings` in code |
 | A failed range | `Translation failed \| Retry`, then `Settings` in code |
 | A range being translated | `Translating… \| Cancel`, then `Settings` in code |
-| Above the first line of Markdown and Plain Text | `Translation LSP: Translate in tab \| Auto-translate: On \| <account menu> \| Zed settings` |
+| Above the first line of Markdown and Plain Text | `Translation LSP: Translate in tab \| Auto-translate: On \| <account menu> \| Zed settings` (Zed) or `… \| Settings` (VS Code) |
 
 `Translate` translates the comment as `Translate selection to …` does, and appears with a provider ready and `selection_action` on. A comment that Hover found already in the target language keeps `Translate`. `Retry` translates a failed range again. After either, the line shows the translation. The message `Translation ready. Hover over the selected text to view it.` shows only if a Code Action waits for the same range.
 
@@ -116,29 +118,36 @@ Translated, failed, and running ranges come from comment Hover, selections, and 
 
 In code, a comment with no translation, failure, or translation in progress shows the translation kept for its text, if the server has one. It can come from the same comment at another place or in another document, from before an edit that left the comment as it was, or, with [`disk_cache`](configuration.md#disk-cache), from before a restart.
 
-The translation appears on the comment's line a moment after Zed asks for the CodeLenses. Hover then shows it, and `Delete translation` deletes it, as if the comment had been translated at that place. This needs a provider that is ready and `comment_lens` on. A comment longer than `translation_limits.input_kib.hover` is not looked up, and neither is one found already in the target language, which keeps `Translate`.
+The translation appears on the comment's line a moment after the editor asks for the CodeLenses. Hover then shows it, and deleting removes it, as if the comment had been translated at that place. This needs a ready provider and `comment_lens` on. A comment longer than `translation_limits.input_kib.hover` is not looked up, and neither is one found already in the target language, which keeps `Translate`.
 
-Click the first line of a translation to read all of it in a card, or `Translation failed` to read the reason. The card stays until you close it.
+Click the first line of a translation to read all of it, or `Translation failed` to read the reason. How it opens differs between the two editors:
 
-- `Retry translating this text` translates the range again, and the CodeLens shows the new translation without a message that it is ready.
-- `Delete translation` removes the cached results for that range.
-- Zed's copy button copies the text as Markdown, with backslashes before symbols and `---` lines before and after it.
+- **Zed:** Opens a card that stays until you close it, with `Retry translating this text` and `Delete translation`. `Retry translating this text` replaces the CodeLens line without a ready message. Zed's copy button copies the text as Markdown, with backslashes before symbols and `---` lines before and after it.
+- **VS Code:** Opens the text under that line in place of a card, titled `Translation LSP: <language>` (such as `Translation LSP: Japanese`; the name follows VS Code's display language, or falls back to the configured target). Its buttons copy, retry, delete, and close it. Editing the document or opening another translation closes it.
 
-`Translate in tab` translates the whole document as `Translate document to … and open in tab` does. It appears with a provider ready and `document_action` on, in a client that supports `window/showDocument`. The account menu item is the provider's account menu, such as `ChatGPT account…`. `Zed settings` opens Zed's settings file, also only in a client that supports `window/showDocument`.
+In VS Code, the opened text shows about the first 100,000 characters, while `Copy` holds the full translation as it came (or a dictionary entry as Markdown).
 
-`Settings` opens a menu with `Turn off automatic translation` or `Turn on automatic translation`, the account menu, and `Open Zed settings file`. It also offers `Delete translations of this document` and `Delete all cached translations` when there is something to delete, as described under [Deleting cached translations](#deleting-cached-translations).
+`Translate in tab` translates the whole document as `Translate document to … and open in tab` does, when a provider is ready and `document_action` is on. The account menu item is the provider's account menu, such as `ChatGPT account…`. The final item opens settings: `Zed settings` opens Zed's settings file, and `Settings` in VS Code opens the extension's settings.
 
-Turning automatic translation off stops comment Hover and automatic Markdown selection from starting translations until the language server restarts. It cancels the translations they started that nothing else asked for. Translations already finished still appear on Hover, and `Translate`, Code Actions, and tab translations keep working. `Auto-translate: On` above Markdown and Plain Text turns it off the same way, and then reads `Auto-translate: Off`.
+`Settings` on a comment opens a menu with `Turn off automatic translation` or `Turn on automatic translation`, the account menu, and `Open Zed settings file` (Zed) or `Open settings` (VS Code). It also offers `Delete translations of this document` and `Delete all cached translations` when there is something to delete, as described under [Deleting cached translations](#deleting-cached-translations).
 
-In a file with many comments, each comment gets a line. With [`features.comment_lens`](configuration.md#features) set to `false`, comments without a translation, a failure, or one in progress get no line, and the menu moves above the first line, as in Markdown.
+In Zed, `Settings` and provider account menus open as cards. In VS Code, they open as a titled list at the top of the window.
+
+Turning automatic translation off stops comment Hover and automatic Markdown selection from starting translations until the language server restarts, and cancels translations they started that nothing else asked for. Translations already finished still appear on Hover, and `Translate`, Code Actions, and tab translations keep working. `Auto-translate: On` above Markdown and Plain Text turns it off the same way, and then reads `Auto-translate: Off`.
+
+In a file with many comments, each comment gets a line. With [`features.comment_lens`](configuration.md#features) (`translationLsp.features.commentLens`) set to `false`, comments without a translation, a failure, or one in progress get no line, and the menu moves above the first line, as in Markdown.
 
 ## Status and notifications
 
-While translation is queued or running, Zed shows a spinner and text directly in the left status bar. `Queued: 1` means one queued translation. `Translating: 1, queued: 0` means one translation is running with none queued. Requests for the same range count as one translation. A tab translation of that range counts separately when it is separate work, as described under [Admission and execution slots](behavior.md#admission-and-execution-slots). Other language-server activity can take priority in this shared area.
+While translation is queued or running, the editor shows progress in its status bar (in Zed, a spinner and text directly in the left status bar). `Queued: 1` means one queued translation. `Translating: 1, queued: 0` means one translation is running with none queued.
+
+Requests for the same range count as one translation. A tab translation of that range counts separately when it is separate work, as described under [Admission and execution slots](behavior.md#admission-and-execution-slots). Other language-server activity can take priority in this shared area.
 
 The spinner disappears when work ends, including cancellation and timeout. Hover over the original text to check the result. On clients that support server status, translation failures and timeouts leave a warning that clears on retry, deletion of the cached result, editing, or closing the document. Clients without these display capabilities retain Hover and explicit-operation notifications.
 
 Manual completion and failure notifications identify the file name and lines. Automatic completion does not produce a popup. Check error notifications for failed manual translation or management operations.
+
+In VS Code, the buttons, settings, and messages of the extension follow the VS Code display language, in English or Japanese. In both editors, the server's menus, CodeLenses, and messages stay in English.
 
 When the comments of a document cannot be read, the server shows one of the following warnings, once per document until the document is reopened. `<file>` is the file name. See [Documents whose comments cannot be read](languages.md#documents-whose-comments-cannot-be-read).
 
@@ -157,15 +166,15 @@ To retry a failed range without selecting its text again, place the cursor insid
 
 ### Deleting cached translations
 
-Use the translation card to delete one range or the `Settings` menu in code to delete a document's results or all cached translations. In Markdown and Plain Text, Code Actions offer these three commands when the provider is ready and no account operation is in progress.
+Use the opened translation (Zed: `Delete translation` on the card; VS Code: `Delete` above the opened text) to delete one range, or the `Settings` menu in code to delete a document's results or all cached translations. In Markdown and Plain Text, Code Actions offer these three commands when the provider is ready and no account operation is in progress:
 
 - `Delete translation of lines N-M` when the selection is empty and the cursor is in a translated or failed range. When ranges overlap, the action chooses the newest translation Hover can display, then the newest failure if there is no translation.
 - `Delete translations of this document` when the current document has cached results, when translations are kept in memory by what was sent, or when [`disk_cache`](configuration.md#disk-cache) is enabled. It is not offered after the server lost the text of the document to an edit it could not apply, as it could then delete nothing; `Delete all cached translations` still is.
-- `Delete all cached translations` when any document has cached results, or in the same two cases. Choose `Delete` in the confirmation card to clear the cache and every kept translation, on disk too, including those of other providers and models. You can keep translating and using menus while the confirmation is open.
+- `Delete all cached translations` when any document has cached results, or in the same two cases. Choose `Delete` in the confirmation (Zed: a card; VS Code: a dialog with `Cancel`) to clear the cache and every kept translation, on disk too, including those of other providers and models. You can keep translating and using menus while the confirmation is open.
 
 What each command removes:
 
-- Deleting one range, with `Delete translation` on its card or `Delete translation of lines N-M`, removes, for exactly that range, the translation for Hover, the tab translation, the recorded failure, and the result that the text is in the target language.
+- Deleting one range removes, for exactly that range, the translation for Hover, the tab translation, the recorded failure, and the result that the text is in the target language.
 - `Delete translations of this document` removes every result of the document. It also removes the kept translations of what its current text sends with the current settings: the whole text, its parts when a tab sends it in parts, and in code each comment. After a restart, when nothing of the document is in the cache, it still removes these, but not the translations of text you selected earlier; `Delete all cached translations` removes those too.
 - `Delete all cached translations` removes the results of every document, including those added while the confirmation was open.
 
@@ -212,21 +221,3 @@ If you run a Code Action or another explicit translation of a range while an aut
 ### What is written to disk
 
 With [`disk_cache`](configuration.md#disk-cache) enabled, the server writes each completed translation to an unencrypted file on this computer. The text that was sent and the lines around it are not written. A dictionary entry holds its word and example sentence, and a translation holds what was left untranslated, such as code and identifiers. What the files hold and where they are is described under [Disk cache](configuration.md#disk-cache).
-
-## VS Code
-
-In VS Code, the extension works as described on this page, with these differences:
-
-- Hover titles a translation with a globe icon and `Translation LSP`, without a quote.
-- Clicking the first line of a translation, or `Translation failed`, opens the text under that line in place of a card. Its buttons copy the text, translate it again, delete it, and close it. The copy holds the translation as it came, without the characters added to format it, and a dictionary entry as its Markdown. Editing the document, or opening another translation, closes it.
-- `Open settings` in the `Settings` menu, and `Settings` above Markdown and Plain Text, open the settings of the extension.
-- The line above a translation or an error shows `Translation LSP: Japanese` for a Japanese target in an English VS Code window. The language name follows the VS Code display language. If the name cannot be resolved, the configured target appears as written.
-- Menus, such as `Settings` and the menu of an API key, open as a list at the top of the window, titled with what they are for. The questions before deleting all cached translations and before removing a saved key open as a dialog with `Cancel`.
-
-The text under a line shows about the first 100,000 characters of a translation; `Copy` holds all of it.
-
-Changed settings apply when the language server restarts. The extension offers `Restart` in a notification. Until you choose it, the running server keeps its settings and its work. `Translation LSP: Restart Language Server` in the Command Palette restarts it at any time.
-
-The extension starts the server for every language in [Languages](languages.md). For languages that VS Code does not support on its own, install an extension for that language so VS Code assigns its language ID. Settings for JavaScript, Kotlin, Proto, and HCL in `features.languages` also apply to the related language IDs that VS Code or those extensions assign, such as `.jsx` and `.kts` files.
-
-The buttons, settings, and messages of the extension follow the display language of VS Code, in English or Japanese. The server's menus, CodeLenses, and messages stay in English.

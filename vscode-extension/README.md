@@ -35,7 +35,7 @@ Each provider's page describes its settings, creating the key, and cost:
 - **Word lookup:** Select a word to ask the model for its meanings and an example. The DeepL API, Google Cloud Translation, and PLaMo Translate translate the word instead.
 - **`… and open in tab`:** In Markdown and Plain Text, this Code Action opens the translation of the selection, or of the whole document, in a separate document.
 
-`Translation LSP: Restart Language Server` in the Command Palette restarts the server. How each operation works in VS Code is described under [VS Code](https://github.com/hwtnb/translation-lsp/blob/main/docs/usage.md#vs-code), and every setting under [VS Code settings](https://github.com/hwtnb/translation-lsp/blob/main/docs/configuration.md#vs-code-settings).
+`Translation LSP: Restart Language Server` in the Command Palette restarts the server. How each operation works is described under [Usage](https://github.com/hwtnb/translation-lsp/blob/main/docs/usage.md), and every setting under [VS Code](https://github.com/hwtnb/translation-lsp/blob/main/docs/configuration.md#vs-code).
 
 ## Before you send text
 

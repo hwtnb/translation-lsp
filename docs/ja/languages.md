@@ -2,7 +2,7 @@
 
 [English](../languages.md)
 
-このページでは、コメントを翻訳できる言語、コメントが翻訳されないときの対処、言語ごとの言語サーバーの設定を説明します。
+このページでは、コメントを翻訳できる言語、コメントが翻訳されないときの対処、ZedとVS Codeそれぞれの言語設定を説明します。
 
 ## 対応する言語
 
@@ -56,8 +56,6 @@
 
 MarkdownとPlain Textには、読み取るコメントがありません。文章を選択してコードアクションで翻訳するか、文書全体を翻訳して別のタブに開いてください。Markdownでは、本文を選択して安定させるだけでも翻訳を始めます。[Markdownの選択](usage.md#markdownの選択)で説明します。
 
-VS Codeで本体が対応していない言語は、その言語の拡張機能を入れて言語IDが付くようにすると使えます。[VS Code](usage.md#vs-code)を参照してください。
-
 ## コメントが翻訳されないとき
 
 サーバーは、文書を実行せず、その言語と同じように読みます。文字列などのリテラルの中は、コメントとして扱いません。キーや文字列の値を訳すときは、範囲を選択して `Translate selection to …` を使います。
@@ -85,9 +83,9 @@ JavaScriptとTypeScriptでは、約10万段を超える入れ子（`[` を10万�
 
 範囲選択による翻訳は、その文書でも使えます。コメントをちょうど選択した場合も、コメントの記号を含めて、ほかの選択と同じように扱います。短い選択の扱いは[単語の意味を調べる](usage.md#単語の意味を調べる)で説明します。
 
-## 言語サーバーの設定
+## Zedの言語サーバー設定
 
-設定で言語の言語サーバーを明示している場合は、既存のサーバーに `"translation-lsp"` を追加します。その一覧は `languages.<設定上の言語名>.language_servers` です。
+Zedの設定で言語の言語サーバーを明示している場合は、既存のサーバーに `"translation-lsp"` を追加します。その一覧は `languages.<設定上の言語名>.language_servers` です。
 
 | 言語 | 設定上の言語名 | Zedでの用意 |
 | --- | --- | --- |
@@ -152,4 +150,17 @@ JavaScriptとTypeScriptでは、約10万段を超える入れ子（`[` を10万�
 - Zedは、`.jsx` に `JavaScript`、`.tsx` に `TSX` の設定を使います。
 - `Shell Script` は、`.sh`、`.bash`、`.zsh`、`.bashrc`、`.zshrc` などのファイルを扱います。
 
-どの言語にも共通する規則は[言語サーバーの一覧](configuration.md#言語サーバーの一覧)で説明します。
+どの言語にも共通する規則は[Zedの言語サーバーの一覧](configuration.md#zedの言語サーバーの一覧)で説明します。
+
+## VS Codeでの言語対応
+
+VS Code拡張は、[対応する言語](#対応する言語)のすべての言語に加えて、MarkdownとPlain Textでも言語サーバーを起動します。VS Code本体が対応していない言語は、その言語の拡張機能を入れて言語IDが付くようにすると使えます。
+
+VS Codeや言語の拡張機能が別の言語IDを付けるファイルでは、サーバーがそれを登録済みの言語へ読み替え、コメントの読み取りと `translationLsp.features.languages` の設定を適用します。
+
+| 設定上の言語ID | 追加のVS Code言語ID |
+| --- | --- |
+| `javascript` | `javascriptreact` |
+| `kotlin` | `kotlinscript` |
+| `proto` | `proto3` |
+| `hcl` | `terraform-stack`、`terraform-deploy`、`terraform-test`、`terraform-mock`、`terraform-search`、`terraform-policy`、`terraform-policytest` |

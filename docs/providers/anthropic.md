@@ -2,9 +2,11 @@
 
 [日本語](../ja/providers/anthropic.md)
 
-Select the `anthropic_api` provider to translate with Claude through the Anthropic API, and save an API key from the `Anthropic API key…` code action.
+Select the `anthropic_api` provider to translate with Claude through the Anthropic API, and save an API key from the `Anthropic API key…` Code Action.
 
 ## Minimal settings
+
+In Zed (`settings.json`):
 
 ```json
 {
@@ -22,28 +24,28 @@ Select the `anthropic_api` provider to translate with Claude through the Anthrop
 }
 ```
 
-The other settings in `initialization_options` work as described under [Configuration](../configuration.md). The API key is not part of the settings; save it as described under [Authentication](#authentication).
+In VS Code, choose `Anthropic API` in `Provider: Name` (`translationLsp.provider.name`), and optionally set `translationLsp.provider.model` and `translationLsp.provider.effort`. The other settings work as described under [Configuration](../configuration.md). The API key is not part of the settings; save it as described under [Authentication](#authentication).
 
 ## Settings
 
-| Setting | Default | Rules |
-| --- | --- | --- |
-| `provider.name` | None | `"anthropic_api"` selects this provider. `"anthropic"`, its name up to v0.2.0, also selects it. |
-| `provider.model` | `claude-haiku-5-5` | Optional. Empty values, values that contain whitespace or control characters, and values longer than 256 bytes are settings errors. The value is sent as written, without substituting another model. |
-| `provider.effort` | `low` | Optional. One of `low`, `medium`, `high`, `xhigh`, or `max`. The ChatGPT-only values `none` and `minimal` are settings errors. |
-| `provider.thinking` | Depends on `model` and `effort` | Optional. When omitted, it is `false` if `model` is `claude-haiku-5-5` and `effort` is `low`, `medium`, or `high`, and `true` otherwise. An explicit `false` together with `effort` `xhigh` or `max` is a settings error, because the API rejects that combination. |
-| `provider.speed` | None | Optional. `standard` or `fast`, sent as the request's `speed` together with the header `anthropic-beta: fast-mode-2026-02-01`, also for `standard`. When omitted, neither is sent. `null` and the ChatGPT-only values such as `priority` are settings errors. |
-| `provider.document` | None | Optional. An object holding the model and options for translations opened in a tab. Its values are not inherited from `provider.model`, `provider.effort`, `provider.thinking`, or `provider.speed`: a value omitted inside it takes the default in the rows below. Unknown fields inside it are settings errors. |
-| `provider.document.model` | None | Required when `provider.document` is present. The rules of `provider.model` apply. |
-| `provider.document.effort` | `low` | Optional. The same values as `provider.effort`. |
-| `provider.document.thinking` | Depends on `provider.document.model` and `provider.document.effort` | Optional. The rule of `provider.thinking` applies to the values inside `provider.document`. |
-| `provider.document.speed` | None | Optional. The same values as `provider.speed`. |
+| Zed (`initialization_options`) | VS Code | Default | Rules |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | None | `"anthropic_api"` selects this provider. In Zed, `"anthropic"` (its name up to v0.2.0) also selects it. |
+| `provider.model` | `translationLsp.provider.model` | `claude-haiku-5-5` | Optional. Empty values, values with whitespace or control characters, and values longer than 256 bytes are settings errors. The value is sent as written, without substituting another model. |
+| `provider.effort` | `translationLsp.provider.effort` | `low` | Optional. One of `low`, `medium`, `high`, `xhigh`, or `max`. The ChatGPT-only values `none` and `minimal` are settings errors. |
+| `provider.thinking` | `translationLsp.provider.thinking` | Depends on `model` and `effort` | Optional (`true`/`false` in Zed; `"auto"`, `"on"`, or `"off"` in VS Code). When omitted or `"auto"`, it is `false` if `model` is `claude-haiku-5-5` and `effort` is `low`, `medium`, or `high`, and `true` otherwise. Disabling thinking with `effort` `xhigh` or `max` is a settings error, because the API rejects that combination. |
+| `provider.speed` | `translationLsp.provider.speed` | None | Optional. `standard` or `fast`, sent as the request's `speed` together with `anthropic-beta: fast-mode-2026-02-01`, also for `standard`. When omitted, neither is sent. `null` and ChatGPT-only values such as `priority` are settings errors. |
+| `provider.document` | — | None | Optional (Zed object; in VS Code, set the `translationLsp.provider.document.*` settings below). Holds the model and options for tab translations. Values are not inherited from `provider.*`; omitted values take the defaults below. Unknown fields are settings errors. |
+| `provider.document.model` | `translationLsp.provider.document.model` | None | Required when `provider.document` is used. The rules of `provider.model` apply. |
+| `provider.document.effort` | `translationLsp.provider.document.effort` | `low` | Optional. The same values as `provider.effort`. |
+| `provider.document.thinking` | `translationLsp.provider.document.thinking` | Depends on `provider.document.model` and `provider.document.effort` | Optional. The rule of `provider.thinking` applies to the values inside `provider.document`. |
+| `provider.document.speed` | `translationLsp.provider.document.speed` | None | Optional. The same values as `provider.speed`. |
 
 `effort` sets how much work the model spends on a response; `low` is the lightest and cheapest. Every request sends `effort`, so `model` must support it; according to the API documentation, older models such as Claude Haiku 4.5 do not.
 
-With `thinking` set to `false`, the model answers without a reasoning step. With `true`, the model decides when to reason before answering. Reasoning is never displayed, and its tokens count toward the cost and the output token limit.
+With `thinking` disabled, the model answers without a reasoning step. With it enabled, the model decides when to reason before answering. Reasoning is never displayed, and its tokens count toward the cost and the output token limit.
 
-Some models do not accept requests without thinking. If you use another model and set `thinking` to `false` explicitly, the API can return HTTP 400; omit `thinking` or set it to `true`. The omitted value is `false` only for a `model` that is exactly `claude-haiku-5-5`.
+Some models do not accept requests without thinking. If you use another model and disable `thinking` explicitly, the API can return HTTP 400; omit `thinking` (`auto` in VS Code) or enable it. The omitted value is `false` only for a `model` that is exactly `claude-haiku-5-5`.
 
 `speed` set to `fast` runs the model with faster output at a higher price. According to [Fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode):
 
@@ -53,7 +55,7 @@ Some models do not accept requests without thinking. If you use another model an
 
 Exceeding the Fast mode rate limits returns HTTP 429 or 529, which is handled like any rate limit or overload.
 
-When a translation with `speed` completes, the server writes the requested value and the `usage.speed` the response reports to the language server log, for example `translation-lsp: Anthropic speed requested fast, served fast`. When the response reports no value, the line says `(not reported)`. In Zed, run `dev: open language server logs` from the Command Palette to read it. The source text, the translation, and the key are not written.
+When a translation with `speed` completes, the server writes the requested value and the `usage.speed` the response reports to the language server log, for example `translation-lsp: Anthropic speed requested fast, served fast` (or `(not reported)` when absent). In Zed, run `dev: open language server logs`; in VS Code, open the `Translation LSP` channel in the Output panel. The source text, the translation, and the key are not written.
 
 Unknown fields are rejected: there is no setting for the API key or the API endpoint. Restart the language server after changing these settings.
 
@@ -71,7 +73,7 @@ Unknown fields are rejected: there is no setting for the API key or the API endp
 }
 ```
 
-The values that `provider.document` accepts, and the defaults they take when omitted, are in the table above.
+In VS Code, set `translationLsp.provider.document.model` to `claude-sonnet-5-5`. The values that `provider.document` accepts, and the defaults they take when omitted, are in the table above.
 
 What `provider.document` changes for every provider is described under [Tab translations with another model](../configuration.md#tab-translations-with-another-model).
 
@@ -81,12 +83,12 @@ Create the key in the [Claude Console](https://platform.claude.com/settings/keys
 
 To save the key:
 
-1. In a supported document, run `editor: toggle code actions` from Zed's Command Palette and choose `Anthropic API key…`.
+1. In a supported document, open Code Actions (Zed: `editor: toggle code actions` from the Command Palette; VS Code: Quick Fix) and choose `Anthropic API key…`.
 2. Run `Save Anthropic API key`. A terminal window of the OS opens and asks for the key.
 3. Paste the key and press Enter. The terminal does not show what you paste. Pressing Enter without a key saves nothing.
-4. When the terminal reports that the key was saved, press Enter and return to Zed. The next translation uses the key, without a language server restart.
+4. When the terminal reports that the key was saved, press Enter and return to your editor. The next translation uses the key, without a language server restart.
 
-While no usable key is saved, `Anthropic API key…` is the only code action of the server. While one is saved, the menu has these items instead:
+While no usable key is saved, `Anthropic API key…` is the only Code Action of the server. While one is saved, the menu has these items instead:
 
 - `Replace Anthropic API key`: open the same terminal to save another key in place of the saved one.
 - `Remove Anthropic API key`: after you confirm, delete the key file from your computer, cancel the translations in progress, and discard the translations already shown. The key stays valid until you delete it in the Claude Console.
@@ -122,7 +124,7 @@ On macOS and Linux, the directory must have mode `0700` and the file mode `0600`
 
 The command creates the directory and the file that way. It does not change a directory that exists with other permissions: it saves nothing and reports what the directory must be.
 
-The key reaches the file from the terminal. It is not written in the Zed settings and does not pass through an environment variable or through the messages between Zed and the server. The server also ignores `ANTHROPIC_API_KEY`: Claude Code prefers that variable over a subscription login, so exporting it for your whole shell would move your ordinary Claude Code usage to API billing.
+The key reaches the file from the terminal. It is not written in editor settings and does not pass through an environment variable or through the messages between the editor and the server. The server also ignores `ANTHROPIC_API_KEY`: Claude Code prefers that variable over a subscription login, so exporting it for your whole shell would move your ordinary Claude Code usage to API billing.
 
 Without a usable key the server still starts, and a translation request returns a settings error without contacting the API. The error says whether no key is saved, the file or its directory is not private, or the file is empty or holds something besides the key.
 

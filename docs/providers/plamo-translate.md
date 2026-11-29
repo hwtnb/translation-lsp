@@ -15,30 +15,32 @@ The model is made for translation and takes no instructions. The server therefor
    ollama pull hf.co/pfnet/plamo-3-translate-2b-GGUF:Q4_K_M
    ```
 
-3. Write the provider in `initialization_options` under `lsp` → `translation-lsp` in the Zed settings:
+3. Configure the provider in your editor (`model` is the name as `ollama list` shows it; no key is needed):
 
-   ```json
-   {
-     "lsp": {
-       "translation-lsp": {
-         "initialization_options": {
-           "target_language": "ja",
-           "provider": {
-             "name": "plamo_translate",
-             "base_url": "http://localhost:11434/v1",
-             "model": "hf.co/pfnet/plamo-3-translate-2b-GGUF:Q4_K_M"
+   - **Zed:** Write the provider in `lsp.translation-lsp.initialization_options` of `settings.json`:
+
+     ```json
+     {
+       "lsp": {
+         "translation-lsp": {
+           "initialization_options": {
+             "target_language": "ja",
+             "provider": {
+               "name": "plamo_translate",
+               "base_url": "http://localhost:11434/v1",
+               "model": "hf.co/pfnet/plamo-3-translate-2b-GGUF:Q4_K_M"
+             }
            }
          }
        }
      }
-   }
-   ```
+     ```
 
-   `model` is the name of the model as `ollama list` shows it. No key is needed.
+   - **VS Code:** Choose `PLaMo Translate` in `translationLsp.provider.name`, set `translationLsp.provider.baseUrl` to `http://localhost:11434/v1`, and set `translationLsp.provider.model` to `hf.co/pfnet/plamo-3-translate-2b-GGUF:Q4_K_M`.
 
-4. In a document using this extension, run `editor: restart language server` from the Command Palette.
+4. Restart the language server (Zed: `editor: restart language server`; VS Code: `Restart` in the notification or `Translation LSP: Restart Language Server`).
 
-The other settings in `initialization_options` work as described under [Configuration](../configuration.md).
+The other settings work as described under [Configuration](../configuration.md).
 
 ### LM Studio
 
@@ -52,13 +54,15 @@ According to the model card, LM Studio takes the requests at `http://localhost:1
 }
 ```
 
+In VS Code, set `translationLsp.provider.baseUrl` to `http://localhost:1234/v1` and `translationLsp.provider.model` to `plamo-3-translate-2b`.
+
 ## Settings
 
-| Setting | Default | Rules |
-| --- | --- | --- |
-| `provider.name` | None | `"plamo_translate"` selects this provider. |
-| `provider.base_url` | None | Required. The URL that requests go to with `/chat/completions` after it, with the rules of `provider.base_url` of the [OpenAI-compatible API](openai-compatible.md#settings). |
-| `provider.model` | None | Required. The rules of `provider.model` of the OpenAI-compatible API apply. The value is sent as written. |
+| Zed (`initialization_options`) | VS Code | Default | Rules |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | None | `"plamo_translate"` selects this provider. |
+| `provider.base_url` | `translationLsp.provider.baseUrl` | None | Required. The URL that requests go to with `/chat/completions` after it, with the rules of `provider.base_url` of the [OpenAI-compatible API](openai-compatible.md#settings). |
+| `provider.model` | `translationLsp.provider.model` | None | Required. The rules of `provider.model` of the OpenAI-compatible API apply. The value is sent as written. |
 
 The provider has no other fields. Unknown fields, such as `effort` or `document`, are settings errors. Tab translations use the same model.
 
@@ -70,7 +74,7 @@ Restart the language server after changing these settings.
 
 ## Authentication
 
-A tool set up to ask for no key, as Ollama is by default, needs none. For a service or a setup that asks for a key, save it from the `OpenAI-compatible API key…` code action, as described under [Authentication](openai-compatible.md#authentication) of the OpenAI-compatible API page. The two providers share the menu and the key files, so they send the same key to the same address.
+A tool set up to ask for no key, as Ollama is by default, needs none. For a service or a setup that asks for a key, save it from the `OpenAI-compatible API key…` Code Action, as described under [Authentication](openai-compatible.md#authentication) of the OpenAI-compatible API page. The two providers share the menu and the key files, so they send the same key to the same address.
 
 ## Cost and usage
 

@@ -2,13 +2,15 @@
 
 [日本語](../ja/providers/google-translate.md)
 
-Select the `google_translate` provider to translate through Google Cloud Translation with an API key, and save the key from the `Google Cloud API key…` code action.
+Select the `google_translate` provider to translate through Google Cloud Translation with an API key, and save the key from the `Google Cloud API key…` Code Action.
 
 The provider uses the Basic edition of the API (v2), which takes API keys. The Advanced edition (v3), its Translation LLM model, glossaries, and custom models need other credentials and are not supported.
 
 Google Cloud Translation is a translation service, not a language model: it takes no instructions. The server therefore prepares the text itself, as described under [What is sent](#what-is-sent), and a selected word is translated instead of being looked up in a dictionary entry. To translate with Gemini instead, use the [OpenAI-compatible](openai-compatible.md) provider.
 
 ## Minimal settings
+
+In Zed (`settings.json`):
 
 ```json
 {
@@ -25,13 +27,13 @@ Google Cloud Translation is a translation service, not a language model: it take
 }
 ```
 
-The other settings in `initialization_options` work as described under [Configuration](../configuration.md). The API key is not part of the settings; save it as described under [Authentication](#authentication).
+In VS Code, choose `Google Cloud Translation` in `Provider: Name` (`translationLsp.provider.name`), and set `translationLsp.targetLanguage` if needed. The other settings work as described under [Configuration](../configuration.md). The API key is not part of the settings; save it as described under [Authentication](#authentication).
 
 ## Settings
 
-| Setting | Default | Rules |
-| --- | --- | --- |
-| `provider.name` | None | `"google_translate"` selects this provider. |
+| Zed (`initialization_options`) | VS Code | Default | Rules |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | None | `"google_translate"` selects this provider. |
 
 The provider has no other fields. Unknown fields, such as `model` or `document`, are settings errors.
 
@@ -47,12 +49,12 @@ Create the key on the [Credentials page](https://console.cloud.google.com/apis/c
 
 To save the key:
 
-1. In a supported document, run `editor: toggle code actions` from Zed's Command Palette and choose `Google Cloud API key…`.
+1. In a supported document, open Code Actions (Zed: `editor: toggle code actions` from the Command Palette; VS Code: Quick Fix) and choose `Google Cloud API key…`.
 2. Run `Save Google Cloud API key`. A terminal window of the OS opens and asks for the key.
 3. Paste the key and press Enter. The terminal does not show what you paste. Pressing Enter without a key saves nothing.
-4. When the terminal reports that the key was saved, press Enter and return to Zed. The next translation uses the key, without a language server restart.
+4. When the terminal reports that the key was saved, press Enter and return to your editor. The next translation uses the key, without a language server restart.
 
-While no usable key is saved, `Google Cloud API key…` is the only code action of the server. While one is saved, the menu has these items instead:
+While no usable key is saved, `Google Cloud API key…` is the only Code Action of the server. While one is saved, the menu has these items instead:
 
 - `Replace Google Cloud API key`: open the same terminal to save another key in place of the saved one.
 - `Remove Google Cloud API key`: after you confirm, delete the key file from your computer, cancel the translations in progress, and discard the translations already shown. The key stays valid until you delete it in the Google Cloud console.
@@ -69,7 +71,7 @@ The key is saved in the file `api-key-https-translation.googleapis.com-443` in t
 | macOS | `~/Library/Application Support/translation-lsp/api-key-https-translation.googleapis.com-443` |
 | Linux | `$XDG_CONFIG_HOME/translation-lsp/api-key-https-translation.googleapis.com-443`, or `~/.config/translation-lsp/api-key-https-translation.googleapis.com-443` when unset |
 
-The key reaches the file from the terminal. It is not written in the Zed settings and does not pass through an environment variable or through the messages between Zed and the server.
+The key reaches the file from the terminal. It is not written in editor settings and does not pass through an environment variable or through the messages between the editor and the server.
 
 Without a usable key the server still starts, and a translation request returns a settings error without contacting the API.
 

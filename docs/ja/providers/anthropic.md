@@ -6,6 +6,8 @@
 
 ## 最小の設定
 
+Zed（`settings.json`）:
+
 ```json
 {
   "lsp": {
@@ -22,28 +24,28 @@
 }
 ```
 
-`initialization_options` 内のほかの項目は、[設定](../configuration.md)で説明するとおりに使えます。APIキーは設定に書きません。[認証](#認証)のとおりに保存してください。
+VS Codeでは、`Provider: Name`（`translationLsp.provider.name`）で `Anthropic API` を選び、必要に応じて `translationLsp.provider.model` と `translationLsp.provider.effort` を設定します。ほかの設定は[設定](../configuration.md)で説明するとおりに使えます。APIキーは設定に書きません。[認証](#認証)のとおりに保存してください。
 
 ## 設定項目
 
-| 設定 | 既定値 | 規則 |
-| --- | --- | --- |
-| `provider.name` | なし | `"anthropic_api"` でこのプロバイダーを選びます。v0.2.0までの名前 `"anthropic"` でも選べます。 |
-| `provider.model` | `claude-haiku-5-5` | 省略できます。空の値、空白や制御文字を含む値、256バイトを超える値は設定エラーです。指定した値をそのまま送り、別のモデルへ置き換えません。 |
-| `provider.effort` | `low` | 省略できます。`low`、`medium`、`high`、`xhigh`、`max` のいずれかです。ChatGPT用の `none` と `minimal` は設定エラーです。 |
-| `provider.thinking` | `model` と `effort` で決まる | 省略できます。省略した場合、`model` が `claude-haiku-5-5` で `effort` が `low`、`medium`、`high` のいずれかなら `false`、それ以外は `true` です。明示した `false` と、`effort` の `xhigh` または `max` の組み合わせは設定エラーです。APIがこの組み合わせを拒否するためです。 |
-| `provider.speed` | なし | 省略できます。`standard` か `fast` で、要求の `speed` として、ヘッダー `anthropic-beta: fast-mode-2026-02-01` と一緒に送ります。`standard` でもヘッダーを付けます。省略した場合は、どちらも送りません。`null` と、`priority` などのChatGPT用の値は設定エラーです。 |
-| `provider.document` | なし | 省略できます。タブに開く翻訳で使うモデルと設定を入れるオブジェクトです。中の値は `provider.model`、`provider.effort`、`provider.thinking`、`provider.speed` を引き継ぎません。中で省略した値は、下の行の既定値になります。中の未知の項目は設定エラーです。 |
-| `provider.document.model` | なし | `provider.document` を書く場合は必須です。規則は `provider.model` と同じです。 |
-| `provider.document.effort` | `low` | 省略できます。選べる値は `provider.effort` と同じです。 |
-| `provider.document.thinking` | `provider.document.model` と `provider.document.effort` で決まる | 省略できます。`provider.thinking` と同じ規則を、`provider.document` の中の値に当てはめます。 |
-| `provider.document.speed` | なし | 省略できます。選べる値は `provider.speed` と同じです。 |
+| Zed（`initialization_options`） | VS Code | 既定値 | 規則 |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | なし | `"anthropic_api"` でこのプロバイダーを選びます。Zedではv0.2.0までの名前 `"anthropic"` でも選べます。 |
+| `provider.model` | `translationLsp.provider.model` | `claude-haiku-5-5` | 省略できます。空の値、空白や制御文字を含む値、256バイトを超える値は設定エラーです。指定した値をそのまま送り、別のモデルへ置き換えません。 |
+| `provider.effort` | `translationLsp.provider.effort` | `low` | 省略できます。`low`、`medium`、`high`、`xhigh`、`max` のいずれかです。ChatGPT用の `none` と `minimal` は設定エラーです。 |
+| `provider.thinking` | `translationLsp.provider.thinking` | `model` と `effort` で決まる | 省略できます（Zedは `true`/`false`、VS Codeは `"auto"`、`"on"`、`"off"`）。省略または `"auto"` の場合、`model` が `claude-haiku-5-5` で `effort` が `low`、`medium`、`high` のいずれかなら `false`、それ以外は `true` です。`effort` の `xhigh` または `max` と推論オフの組み合わせは、APIが拒否するため設定エラーです。 |
+| `provider.speed` | `translationLsp.provider.speed` | なし | 省略できます。`standard` か `fast` で、要求の `speed` としてヘッダー `anthropic-beta: fast-mode-2026-02-01` と一緒に送ります（`standard` でも付与）。省略した場合はどちらも送りません。`null` と `priority` などのChatGPT用の値は設定エラーです。 |
+| `provider.document` | — | なし | 省略できます（Zedのオブジェクト。VS Codeでは下の `translationLsp.provider.document.*` を設定）。タブに開く翻訳で使うモデルと設定です。中の値は `provider.*` を引き継がず、省略すると下の既定値になります。未知の項目は設定エラーです。 |
+| `provider.document.model` | `translationLsp.provider.document.model` | なし | `provider.document` を使う場合は必須です。規則は `provider.model` と同じです。 |
+| `provider.document.effort` | `translationLsp.provider.document.effort` | `low` | 省略できます。選べる値は `provider.effort` と同じです。 |
+| `provider.document.thinking` | `translationLsp.provider.document.thinking` | `provider.document.model` と `provider.document.effort` で決まる | 省略できます。`provider.thinking` と同じ規則を、`provider.document` の中の値に当てはめます。 |
+| `provider.document.speed` | `translationLsp.provider.document.speed` | なし | 省略できます。選べる値は `provider.speed` と同じです。 |
 
 `effort` は、モデルが応答にかける作業量を決めます。`low` が最も軽く、費用も最も小さくなります。要求には必ず `effort` を含めるため、`model` は `effort` に対応している必要があります。APIの資料によると、Claude Haiku 4.5などの古いモデルは対応していません。
 
-`thinking` が `false` のとき、モデルは推論の段階を挟まずに答えます。`true` にすると、答える前に推論するかどうかをモデルが判断します。推論の内容は表示しません。推論に使ったトークンは、費用と出力トークンの上限に含まれます。
+`thinking` がオフのとき、モデルは推論の段階を挟まずに答えます。オンにすると、答える前に推論するかどうかをモデルが判断します。推論の内容は表示しません。推論に使ったトークンは、費用と出力トークンの上限に含まれます。
 
-モデルによっては、推論なしの要求を受け付けません。別のモデルを使い、`thinking` に明示的に `false` を指定すると、APIがHTTP 400を返すことがあります。その場合は `thinking` を省略するか、`true` にしてください。省略時の値が `false` になるのは、`model` が `claude-haiku-5-5` と完全に一致する場合だけです。
+モデルによっては、推論なしの要求を受け付けません。別のモデルを使い、`thinking` を明示的にオフにすると、APIがHTTP 400を返すことがあります。その場合は `thinking` を省略（VS Codeでは `auto`）するか、オンにしてください。省略時の値が `false` になるのは、`model` が `claude-haiku-5-5` と完全に一致する場合だけです。
 
 `speed` を `fast` にすると、モデルは出力を速く返し、料金は高くなります。[Fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode)によると、次のとおりです。
 
@@ -53,7 +55,7 @@
 
 Fast modeの上限を超えるとHTTP 429か529になり、ほかのレート制限や過負荷と同じように扱います。
 
-`speed` を書いた翻訳が完了すると、頼んだ値と、応答が報告した `usage.speed` を言語サーバーのログに書きます。例: `translation-lsp: Anthropic speed requested fast, served fast`。応答が値を報告しなかったときは `(not reported)` と書きます。Zedでは、コマンドパレットから `dev: open language server logs` を実行すると読めます。原文、訳文、キーは書きません。
+`speed` を書いた翻訳が完了すると、頼んだ値と、応答が報告した `usage.speed` を言語サーバーのログに書きます（例: `translation-lsp: Anthropic speed requested fast, served fast`。報告がなければ `(not reported)`）。Zedでは `dev: open language server logs`、VS Codeでは出力パネルの `Translation LSP` で読めます。原文、訳文、キーは書きません。
 
 未知の項目は拒否します。APIキーや接続先を指定する設定項目はありません。設定を変更したら言語サーバーを再起動してください。
 
@@ -71,7 +73,7 @@ Fast modeの上限を超えるとHTTP 429か529になり、ほかのレート制
 }
 ```
 
-`provider.document` の中に書ける値と、省略したときの既定値は、上の表にあります。
+VS Codeでは、`translationLsp.provider.document.model` に `claude-sonnet-5-5` を設定します。`provider.document` の中に書ける値と、省略したときの既定値は、上の表にあります。
 
 `provider.document` を設定したときにどのプロバイダーでも変わる点は、[タブ翻訳だけ別のモデルを使う](../configuration.md#タブ翻訳だけ別のモデルを使う)で説明します。
 
@@ -81,10 +83,10 @@ Fast modeの上限を超えるとHTTP 429か529になり、ほかのレート制
 
 キーは次の手順で保存します。
 
-1. 対応する文書でZedのコマンドパレットから `editor: toggle code actions` を実行します。メニューから `Anthropic API key…` を選びます。
+1. 対応する文書でコードアクションを開き（Zedはコマンドパレットから `editor: toggle code actions`、VS Codeはクイックフィックス）、`Anthropic API key…` を選びます。
 2. `Save Anthropic API key` を実行します。OSの端末のウィンドウが開き、キーを尋ねます。
 3. キーを貼り付けてEnterを押します。貼り付けた内容は端末に表示されません。キーを入れずにEnterを押すと、何も保存しません。
-4. 保存した旨が表示されたら、Enterを押してZedに戻ります。次の翻訳からそのキーを使い、言語サーバーの再起動は要りません。
+4. 保存した旨が表示されたら、Enterを押してエディターに戻ります。次の翻訳からそのキーを使い、言語サーバーの再起動は要りません。
 
 使えるキーが保存されていない間、サーバーのコードアクションは `Anthropic API key…` だけです。保存されている間、メニューは次の項目に変わります。
 
@@ -122,7 +124,7 @@ macOSとLinuxでは、ディレクトリのモードが `0700`、ファイルの
 
 コマンドは、ディレクトリとファイルをこの形で作ります。別の権限ですでにあるディレクトリは変更しません。その場合は何も保存せず、ディレクトリに求める条件を表示します。
 
-キーは、端末からファイルへ渡ります。Zedの設定には書かず、環境変数も、Zedとサーバーの間のメッセージも通りません。サーバーは `ANTHROPIC_API_KEY` も読みません。Claude Codeは、この名前の環境変数をサブスクリプションのログインより優先します。そのため、シェル全体に設定すると、ふだんのClaude Codeの利用がAPIの課金に切り替わります。
+キーは、端末からファイルへ渡ります。エディターの設定には書かず、環境変数も、エディターとサーバーの間のメッセージも通りません。サーバーは `ANTHROPIC_API_KEY` も読みません。Claude Codeは、この名前の環境変数をサブスクリプションのログインより優先します。そのため、シェル全体に設定すると、ふだんのClaude Codeの利用がAPIの課金に切り替わります。
 
 使えるキーがなくてもサーバーは起動し、翻訳を依頼すると、APIへ接続せずに設定エラーを返します。エラーは、キーが保存されていないのか、ファイルやディレクトリの権限が緩いのか、ファイルが空かキー以外のものを含むのかを示します。
 

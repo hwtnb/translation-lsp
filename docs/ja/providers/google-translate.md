@@ -10,6 +10,8 @@ Google Cloud Translationは翻訳サービスで、言語モデルではない�
 
 ## 最小の設定
 
+Zed（`settings.json`）:
+
 ```json
 {
   "lsp": {
@@ -25,13 +27,13 @@ Google Cloud Translationは翻訳サービスで、言語モデルではない�
 }
 ```
 
-`initialization_options` のほかの設定は、[設定](../configuration.md)のとおりに働きます。APIキーは設定に含めません。[認証](#認証)のとおりに保存してください。
+VS Codeでは、`Provider: Name`（`translationLsp.provider.name`）で `Google Cloud Translation` を選び、必要に応じて `translationLsp.targetLanguage` を設定します。ほかの設定は[設定](../configuration.md)のとおりに働きます。APIキーは設定に含めません。[認証](#認証)のとおりに保存してください。
 
 ## 設定項目
 
-| 設定 | 既定値 | 規則 |
-| --- | --- | --- |
-| `provider.name` | なし | `"google_translate"` でこのプロバイダーを選びます。 |
+| Zed（`initialization_options`） | VS Code | 既定値 | 規則 |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | なし | `"google_translate"` でこのプロバイダーを選びます。 |
 
 このプロバイダーには、ほかの項目はありません。`model` や `document` など、知らない項目は設定エラーです。
 
@@ -47,10 +49,10 @@ Google Cloud Translationは翻訳サービスで、言語モデルではない�
 
 キーは次の手順で保存します。
 
-1. 対応する文書でZedのコマンドパレットから `editor: toggle code actions` を実行します。メニューから `Google Cloud API key…` を選びます。
+1. 対応する文書でコードアクションを開き（Zedはコマンドパレットから `editor: toggle code actions`、VS Codeはクイックフィックス）、`Google Cloud API key…` を選びます。
 2. `Save Google Cloud API key` を実行します。OSの端末のウィンドウが開き、キーを尋ねます。
 3. キーを貼り付けてEnterを押します。貼り付けた内容は端末に表示されません。キーを入れずにEnterを押すと、何も保存しません。
-4. 保存した旨が表示されたら、Enterを押してZedに戻ります。次の翻訳からそのキーを使い、言語サーバーの再起動は要りません。
+4. 保存した旨が表示されたら、Enterを押してエディターに戻ります。次の翻訳からそのキーを使い、言語サーバーの再起動は要りません。
 
 使えるキーが保存されていない間、サーバーのコードアクションは `Google Cloud API key…` だけです。保存されている間、メニューは次の項目に変わります。
 
@@ -69,7 +71,7 @@ Google Cloud Translationは翻訳サービスで、言語モデルではない�
 | macOS | `~/Library/Application Support/translation-lsp/api-key-https-translation.googleapis.com-443` |
 | Linux | `$XDG_CONFIG_HOME/translation-lsp/api-key-https-translation.googleapis.com-443`。未設定の場合は `~/.config/translation-lsp/api-key-https-translation.googleapis.com-443` |
 
-キーは、端末からファイルへ渡ります。Zedの設定には書かず、環境変数も、Zedとサーバーの間のメッセージも通りません。
+キーは、端末からファイルへ渡ります。エディターの設定には書かず、環境変数も、エディターとサーバーの間のメッセージも通りません。
 
 使えるキーがなくてもサーバーは起動し、翻訳を依頼すると、APIへ接続せずに設定エラーを返します。
 

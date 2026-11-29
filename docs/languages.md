@@ -2,7 +2,7 @@
 
 [日本語](ja/languages.md)
 
-This page lists the languages whose comments are translated, what to do when a comment is not translated, and the language server settings of each language.
+This page lists the languages whose comments are translated, what to do when a comment is not translated, and editor-specific language settings for Zed and VS Code.
 
 ## Supported languages
 
@@ -56,8 +56,6 @@ Hover translates the comments of the following languages.
 
 Markdown and Plain Text have no comments to read. Select text and use the Code Actions to translate it, or translate the whole document in a tab. In Markdown, a stable selection of prose also starts a translation by itself, as described under [Markdown selection](usage.md#markdown-selection).
 
-In VS Code, languages that VS Code does not support on its own work once an extension for that language assigns its language ID; see [VS Code](usage.md#vs-code).
-
 ## When a comment is not translated
 
 The server reads a document as its language reads it, without running it. Text inside strings and other literals is not a comment. To translate a key or a string value, select it and use `Translate selection to …`.
@@ -85,9 +83,9 @@ When the reading stops at the limit, or fails inside the server, the server show
 
 Selection translation keeps working in that document. A selection that is exactly a comment is handled as any other selection, with its comment marks. How a short selection is handled is described under [Looking up a word](usage.md#looking-up-a-word).
 
-## Language server settings
+## Language server settings in Zed
 
-If your settings list the language servers of a language explicitly, add `"translation-lsp"` alongside your existing servers. The list is `languages.<settings key>.language_servers`.
+In Zed, if your settings list the language servers of a language explicitly, add `"translation-lsp"` alongside your existing servers. The list is `languages.<settings key>.language_servers`.
 
 | Language | Settings key | Provided by |
 | --- | --- | --- |
@@ -152,4 +150,17 @@ If your settings list the language servers of a language explicitly, add `"trans
 - Zed uses the `JavaScript` settings for `.jsx` and `TSX` for `.tsx`.
 - `Shell Script` covers files such as `.sh`, `.bash`, `.zsh`, `.bashrc`, and `.zshrc`.
 
-The rule shared by every language is described under [Language server lists](configuration.md#language-server-lists).
+The rule shared by every language is described under [Language server lists in Zed](configuration.md#language-server-lists-in-zed).
+
+## Language support in VS Code
+
+The VS Code extension starts the language server for every language listed under [Supported languages](#supported-languages), as well as Markdown and Plain Text. For languages that VS Code does not support on its own, install an extension for that language so VS Code assigns its language ID.
+
+Some VS Code extensions assign additional language IDs. The server maps them to a registered language so both comment reading and `translationLsp.features.languages` settings apply:
+
+| Settings language ID | Additional VS Code language IDs |
+| --- | --- |
+| `javascript` | `javascriptreact` |
+| `kotlin` | `kotlinscript` |
+| `proto` | `proto3` |
+| `hcl` | `terraform-stack`, `terraform-deploy`, `terraform-test`, `terraform-mock`, `terraform-search`, `terraform-policy`, `terraform-policytest` |

@@ -6,6 +6,8 @@ The ChatGPT provider uses your ChatGPT account with permission to use your plan.
 
 ## Minimal settings
 
+In Zed (`settings.json`):
+
 ```json
 {
   "lsp": {
@@ -22,20 +24,20 @@ The ChatGPT provider uses your ChatGPT account with permission to use your plan.
 }
 ```
 
-The other settings in `initialization_options` work as described under [Configuration](../configuration.md).
+In VS Code, choose `ChatGPT` in `Provider: Name` (`translationLsp.provider.name`), and optionally set `translationLsp.provider.model` and `translationLsp.provider.effort`. The other settings work as described under [Configuration](../configuration.md).
 
 ## Settings
 
-| Setting | Default | Rules |
-| --- | --- | --- |
-| `provider.name` | None | `"chatgpt"` selects this provider. |
-| `provider.model` | `gpt-6-luna` | Optional. Empty values, values that contain whitespace or control characters, and values longer than 256 bytes are settings errors. The value is sent as written, without substituting another model. |
-| `provider.effort` | `low` | Optional. One of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`. Every request sends it as the reasoning effort. |
-| `provider.speed` | None | Optional. One of `auto`, `default`, `flex`, `scale`, `priority`, `fast`, or `ultrafast`, sent as the request's `service_tier`. When omitted, no `service_tier` is sent. `null` and the Anthropic-only `standard` are settings errors. See [Speed](#speed). |
-| `provider.document` | None | Optional. An object holding the model and options for translations opened in a tab. Its values are not inherited from `provider.model`, `provider.effort`, or `provider.speed`: a value omitted inside it takes the default in the rows below. Unknown fields inside it are settings errors. |
-| `provider.document.model` | None | Required when `provider.document` is present. The rules of `provider.model` apply. |
-| `provider.document.effort` | `low` | Optional. The same values as `provider.effort`. |
-| `provider.document.speed` | None | Optional. The same values as `provider.speed`. |
+| Zed (`initialization_options`) | VS Code | Default | Rules |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | None | `"chatgpt"` selects this provider. |
+| `provider.model` | `translationLsp.provider.model` | `gpt-6-luna` | Optional. Empty values, values with whitespace or control characters, and values longer than 256 bytes are settings errors. The value is sent as written, without substituting another model. |
+| `provider.effort` | `translationLsp.provider.effort` | `low` | Optional. One of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`. Every request sends it as the reasoning effort. |
+| `provider.speed` | `translationLsp.provider.speed` | None | Optional. One of `auto`, `default`, `flex`, `scale`, `priority`, `fast`, or `ultrafast`, sent as the request's `service_tier`. When omitted, no `service_tier` is sent. `null` and the Anthropic-only `standard` are settings errors. See [Speed](#speed). |
+| `provider.document` | — | None | Optional (Zed object; in VS Code, set the `translationLsp.provider.document.*` settings below). Holds the model and options for tab translations. Values are not inherited from `provider.*`; omitted values take the defaults below. Unknown fields are settings errors. |
+| `provider.document.model` | `translationLsp.provider.document.model` | None | Required when `provider.document` is used. The rules of `provider.model` apply. |
+| `provider.document.effort` | `translationLsp.provider.document.effort` | `low` | Optional. The same values as `provider.effort`. |
+| `provider.document.speed` | `translationLsp.provider.document.speed` | None | Optional. The same values as `provider.speed`. |
 
 Models, effort values, or speeds that your account cannot use return an error. Unknown fields are rejected, including the former `reasoning_effort`. Restart the language server after changing these settings.
 
@@ -50,7 +52,7 @@ Models, effort values, or speeds that your account cannot use return an error. U
 }
 ```
 
-An `effort` or `speed` written outside `provider.document` does not apply to tab translations. When `provider.document` omits them, tab requests send the effort `low` and no `service_tier`. The models and efforts above are examples.
+In VS Code, set `translationLsp.provider.document.model` to `gpt-6.1-sol` and `translationLsp.provider.document.effort` to `medium`. An `effort` or `speed` written outside `provider.document` does not apply to tab translations. When `provider.document` omits them, tab requests send the effort `low` and no `service_tier`. The models and efforts above are examples.
 
 What `provider.document` changes for every provider is described under [Tab translations with another model](../configuration.md#tab-translations-with-another-model).
 
@@ -58,21 +60,21 @@ What `provider.document` changes for every provider is described under [Tab tran
 
 The value of `speed` is sent as `service_tier` as written, so the values are those of the OpenAI Responses API. `ultrafast` is available only to some accounts. Fast and Ultrafast use more of your plan's usage than the standard speed; see [ChatGPT pricing](https://learn.chatgpt.com/docs/pricing).
 
-On 2026-10-14, requests through a ChatGPT account returned `Unsupported service_tier: fast` for `fast`. `priority` was accepted and produced output about 1.5 times as fast as requests without `speed`.
-
-The `service_tier` of those responses was `default` with or without `priority`, so a response does not show whether a speed was applied. The server writes no speed to the log for this provider.
+Responses through a ChatGPT account do not show whether a requested speed was applied. The server writes no speed to the log for this provider.
 
 ## Authentication
 
 To connect your account:
 
-1. In a supported document, run `editor: toggle code actions` from Zed's Command Palette and choose `ChatGPT account…`.
+1. In a supported document, open Code Actions (Zed: `editor: toggle code actions` from the Command Palette; VS Code: Quick Fix) and choose `ChatGPT account…`.
 2. Run `Continue with ChatGPT / Choose account`, then add a registration or choose a saved one.
 3. Complete sign-in and plan permission in the browser.
 
 Loading settings, opening the account menu, and Hover do not start an OAuth sign-in flow.
 
-When the account is ready, the connection item becomes `Change ChatGPT account` and the plan permission item is hidden. Sign-out appears only while signed in. While an account operation runs, Code Actions list only cancellations of translations in progress, not `ChatGPT account…`. The account menu still opens from `Settings`, but an item chosen on it is refused with `An account operation is in progress`. If the connection state cannot be read, use `Check ChatGPT connection…` and follow its message.
+When the account is ready, the connection item becomes `Change ChatGPT account` and the plan permission item is hidden. Sign-out appears only while signed in. While an account operation runs, Code Actions list only cancellations of translations in progress, not `ChatGPT account…`.
+
+The account menu still opens from `Settings`, but an item chosen on it is refused with `An account operation is in progress`. If the connection state cannot be read, use `Check ChatGPT connection…` and follow its message.
 
 While the account is ready, `ChatGPT account…` appears in Markdown and Plain Text documents, and in other documents only in a range whose translation failed. To change the account, open the usage page, or sign out at another time, open a Markdown or Plain Text file.
 
@@ -82,7 +84,7 @@ The account menu includes:
 - `ChatGPT Usage`: open [ChatGPT's usage settings](https://chatgpt.com/settings/usage), where your limits and credits apply.
 - `Sign out of ChatGPT`: attempt to end the current registration's session and clear its local credentials. Other registrations remain. If the remote session cannot be confirmed as ended, follow the message to disconnect the app in ChatGPT settings.
 
-If token refresh returns an unusable grant such as `invalid_grant`, choose the saved registration under `ChatGPT account…` → `Continue with ChatGPT / Choose account` to reconnect.
+If token refresh returns an unusable grant such as `invalid_grant`, choose `ChatGPT account…`, then `Continue with ChatGPT / Choose account`, and pick the saved registration to reconnect.
 
 Authentication follows [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source/sign-in).
 

@@ -2,9 +2,11 @@
 
 [日本語](../ja/providers/openai-api.md)
 
-Select the `openai_api` provider to translate through the OpenAI API with an API key, and save the key from the `OpenAI API key…` code action. To use a ChatGPT plan instead, select the [ChatGPT](chatgpt.md) provider.
+Select the `openai_api` provider to translate through the OpenAI API with an API key, and save the key from the `OpenAI API key…` Code Action. To use a ChatGPT plan instead, select the [ChatGPT](chatgpt.md) provider.
 
 ## Minimal settings
+
+In Zed (`settings.json`):
 
 ```json
 {
@@ -22,20 +24,20 @@ Select the `openai_api` provider to translate through the OpenAI API with an API
 }
 ```
 
-The other settings in `initialization_options` work as described under [Configuration](../configuration.md). The API key is not part of the settings; save it as described under [Authentication](#authentication).
+In VS Code, choose `OpenAI API` in `Provider: Name` (`translationLsp.provider.name`), and optionally set `translationLsp.provider.model` and `translationLsp.provider.effort`. The other settings work as described under [Configuration](../configuration.md). The API key is not part of the settings; save it as described under [Authentication](#authentication).
 
 ## Settings
 
-| Setting | Default | Rules |
-| --- | --- | --- |
-| `provider.name` | None | `"openai_api"` selects this provider. |
-| `provider.model` | `gpt-6-luna` | Optional. Empty values, values that contain whitespace or control characters, and values longer than 256 bytes are settings errors. The value is sent as written, without substituting another model. |
-| `provider.effort` | `low` | Optional. One of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`. Every request sends it as the reasoning effort. |
-| `provider.speed` | None | Optional. One of `auto`, `default`, `flex`, `scale`, `priority`, `fast`, or `ultrafast`, sent as the request's `service_tier`. When omitted, no `service_tier` is sent. `null` and the Anthropic-only `standard` are settings errors. |
-| `provider.document` | None | Optional. An object holding the model and options for translations opened in a tab. Its values are not inherited from `provider.model`, `provider.effort`, or `provider.speed`: a value omitted inside it takes the default in the rows below. Unknown fields inside it are settings errors. |
-| `provider.document.model` | None | Required when `provider.document` is present. The rules of `provider.model` apply. |
-| `provider.document.effort` | `low` | Optional. The same values as `provider.effort`. |
-| `provider.document.speed` | None | Optional. The same values as `provider.speed`. |
+| Zed (`initialization_options`) | VS Code | Default | Rules |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | None | `"openai_api"` selects this provider. |
+| `provider.model` | `translationLsp.provider.model` | `gpt-6-luna` | Optional. Empty values, values with whitespace or control characters, and values longer than 256 bytes are settings errors. The value is sent as written, without substituting another model. |
+| `provider.effort` | `translationLsp.provider.effort` | `low` | Optional. One of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`. Every request sends it as the reasoning effort. |
+| `provider.speed` | `translationLsp.provider.speed` | None | Optional. One of `auto`, `default`, `flex`, `scale`, `priority`, `fast`, or `ultrafast`, sent as the request's `service_tier`. When omitted, no `service_tier` is sent. `null` and the Anthropic-only `standard` are settings errors. |
+| `provider.document` | — | None | Optional (Zed object; in VS Code, set the `translationLsp.provider.document.*` settings below). Holds the model and options for tab translations. Values are not inherited from `provider.*`; omitted values take the defaults below. Unknown fields are settings errors. |
+| `provider.document.model` | `translationLsp.provider.document.model` | None | Required when `provider.document` is used. The rules of `provider.model` apply. |
+| `provider.document.effort` | `translationLsp.provider.document.effort` | `low` | Optional. The same values as `provider.effort`. |
+| `provider.document.speed` | `translationLsp.provider.document.speed` | None | Optional. The same values as `provider.speed`. |
 
 The settings take the same values as those of the ChatGPT provider. Each model accepts only some of the effort values; according to the OpenAI documentation, some models reject `none` or `minimal`. Models, effort values, or speeds that your organization cannot use return an error.
 
@@ -52,7 +54,7 @@ Unknown fields are rejected: there is no setting for the API key or the API endp
 }
 ```
 
-The values that `provider.document` accepts, and the defaults they take when omitted, are in the table above. The models and efforts above are examples.
+In VS Code, set `translationLsp.provider.document.model` to `gpt-6.1-sol` and `translationLsp.provider.document.effort` to `medium`. The values that `provider.document` accepts, and the defaults they take when omitted, are in the table above. The models and efforts above are examples.
 
 What `provider.document` changes for every provider is described under [Tab translations with another model](../configuration.md#tab-translations-with-another-model).
 
@@ -62,12 +64,12 @@ Create the key on the [API keys page](https://platform.openai.com/api-keys) of t
 
 To save the key:
 
-1. In a supported document, run `editor: toggle code actions` from Zed's Command Palette and choose `OpenAI API key…`.
+1. In a supported document, open Code Actions (Zed: `editor: toggle code actions` from the Command Palette; VS Code: Quick Fix) and choose `OpenAI API key…`.
 2. Run `Save OpenAI API key`. A terminal window of the OS opens and asks for the key.
 3. Paste the key and press Enter. The terminal does not show what you paste. Pressing Enter without a key saves nothing.
-4. When the terminal reports that the key was saved, press Enter and return to Zed. The next translation uses the key, without a language server restart.
+4. When the terminal reports that the key was saved, press Enter and return to your editor. The next translation uses the key, without a language server restart.
 
-While no usable key is saved, `OpenAI API key…` is the only code action of the server. While one is saved, the menu has these items instead:
+While no usable key is saved, `OpenAI API key…` is the only Code Action of the server. While one is saved, the menu has these items instead:
 
 - `Replace OpenAI API key`: open the same terminal to save another key in place of the saved one.
 - `Remove OpenAI API key`: after you confirm, delete the key file from your computer, cancel the translations in progress, and discard the translations already shown. The key stays valid until you delete it in the OpenAI Platform.
@@ -84,7 +86,7 @@ The key is saved in the file `api-key-https-api.openai.com-443` in the server's 
 | macOS | `~/Library/Application Support/translation-lsp/api-key-https-api.openai.com-443` |
 | Linux | `$XDG_CONFIG_HOME/translation-lsp/api-key-https-api.openai.com-443`, or `~/.config/translation-lsp/api-key-https-api.openai.com-443` when unset |
 
-The key reaches the file from the terminal. It is not written in the Zed settings and does not pass through an environment variable or through the messages between Zed and the server. The server does not read `OPENAI_API_KEY`.
+The key reaches the file from the terminal. It is not written in editor settings and does not pass through an environment variable or through the messages between the editor and the server. The server does not read `OPENAI_API_KEY`.
 
 Without a usable key the server still starts, and a translation request returns a settings error without contacting the API.
 

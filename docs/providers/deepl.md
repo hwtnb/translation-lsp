@@ -2,11 +2,13 @@
 
 [日本語](../ja/providers/deepl.md)
 
-Select the `deepl` provider to translate through the DeepL API with an API key, and save the key from the `DeepL API key…` code action. The provider works with keys of DeepL API Free and of the paid DeepL API plans.
+Select the `deepl` provider to translate through the DeepL API with an API key, and save the key from the `DeepL API key…` Code Action. The provider works with keys of DeepL API Free and of the paid DeepL API plans.
 
 DeepL is a translation service, not a language model: it takes no instructions. The server therefore prepares the text itself, as described under [What is sent](#what-is-sent), and a selected word is translated instead of being looked up in a dictionary entry.
 
 ## Minimal settings
+
+In Zed (`settings.json`):
 
 ```json
 {
@@ -23,13 +25,13 @@ DeepL is a translation service, not a language model: it takes no instructions. 
 }
 ```
 
-The other settings in `initialization_options` work as described under [Configuration](../configuration.md). The API key is not part of the settings; save it as described under [Authentication](#authentication).
+In VS Code, choose `DeepL API` in `Provider: Name` (`translationLsp.provider.name`), and set `translationLsp.targetLanguage` if needed. The other settings work as described under [Configuration](../configuration.md). The API key is not part of the settings; save it as described under [Authentication](#authentication).
 
 ## Settings
 
-| Setting | Default | Rules |
-| --- | --- | --- |
-| `provider.name` | None | `"deepl"` selects this provider. |
+| Zed (`initialization_options`) | VS Code | Default | Rules |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | None | `"deepl"` selects this provider. |
 
 The provider has no other fields. Unknown fields, such as `model` or `document`, are settings errors.
 
@@ -45,14 +47,14 @@ Find the key on the [API Keys & Limits page](https://www.deepl.com/your-account/
 
 To save the key:
 
-1. In a supported document, run `editor: toggle code actions` from Zed's Command Palette and choose `DeepL API key…`.
+1. In a supported document, open Code Actions (Zed: `editor: toggle code actions` from the Command Palette; VS Code: Quick Fix) and choose `DeepL API key…`.
 2. Run `Save DeepL API key`. A terminal window of the OS opens and asks for the key.
 3. Paste the key and press Enter. The terminal does not show what you paste. Pressing Enter without a key saves nothing.
-4. When the terminal reports that the key was saved, press Enter and return to Zed. The next translation uses the key, without a language server restart.
+4. When the terminal reports that the key was saved, press Enter and return to your editor. The next translation uses the key, without a language server restart.
 
 A key of DeepL API Free, which ends in `:fx`, is sent to `https://api-free.deepl.com`; any other key is sent to `https://api.deepl.com`. There is no setting for the address.
 
-While no usable key is saved, `DeepL API key…` is the only code action of the server. While one is saved, the menu has these items instead:
+While no usable key is saved, `DeepL API key…` is the only Code Action of the server. While one is saved, the menu has these items instead:
 
 - `Replace DeepL API key`: open the same terminal to save another key in place of the saved one.
 - `Remove DeepL API key`: after you confirm, delete the key file from your computer, cancel the translations in progress, and discard the translations already shown. The key stays valid until you delete it in your DeepL account.
@@ -69,7 +71,7 @@ The key is saved in the file `deepl-api-key` in the server's credential director
 | macOS | `~/Library/Application Support/translation-lsp/deepl-api-key` |
 | Linux | `$XDG_CONFIG_HOME/translation-lsp/deepl-api-key`, or `~/.config/translation-lsp/deepl-api-key` when unset |
 
-The key reaches the file from the terminal. It is not written in the Zed settings and does not pass through an environment variable or through the messages between Zed and the server.
+The key reaches the file from the terminal. It is not written in editor settings and does not pass through an environment variable or through the messages between the editor and the server.
 
 Without a usable key the server still starts, and a translation request returns a settings error without contacting the API.
 

@@ -15,11 +15,11 @@ A tab translation of a range already accepted shares that work. It is separate w
 - `provider.document` or [`document_split`](configuration.md#document-split) is enabled.
 - With the Anthropic API, OpenAI API, OpenAI-compatible, and PLaMo Translate providers, the range request has already been sent.
 
-A tab translation sent in parts is one piece of work with one slot, but it sends up to `document_split.parallel` parts at once, so the provider can receive that many requests from it. It opens only when every part has succeeded: the first part that fails stops the others. After cancellation, expiry, a document edit, a change of account or key, or a stop described under [Pauses](#pauses), no further part is sent.
+A tab translation sent in parts is one piece of work with one slot, but it sends up to `document_split.parallel` parts at once, so the provider can receive that many requests from it. It opens only when every part has succeeded: the first part that fails stops the others. After cancellation, expiry, a document edit, a change of account or key, or a stop under [Pauses](#pauses), no further part is sent.
 
 ## What keeps accepted work running
 
-Accepted work keeps running when the selection changes or is cleared, when you switch tabs, and when Zed cancels a Hover response or the response times out. Moving from comment A to comment B keeps A running or queued; return to either comment to read its result. Merely passing over a comment can therefore consume provider usage once Zed sends a Hover request.
+Accepted work keeps running when the selection changes or is cleared, when you switch tabs, and when the editor cancels a Hover response or the response times out. Moving from comment A to comment B keeps A running or queued; return to either comment to read its result. Merely passing over a comment can therefore consume provider usage once the editor sends a Hover request.
 
 Editing the source document, closing it, changing the account or API key, or shutting down the server ends the affected work and removes its translations at those positions. The translations kept by what was sent stay, as described under [Cache](#cache), though shutting down keeps only those on disk with `disk_cache`.
 
@@ -66,7 +66,7 @@ Failed, interrupted, canceled, and expired work never shows a partial translatio
 
 ## CodeLens lines after an edit
 
-Zed keeps a CodeLens line after an edit when it shows the same text, such as the translation of a comment after a line is added above the comment. The line keeps the command of the version it was made for. Clicking it works as follows:
+In Zed, a CodeLens line stays after an edit when it shows the same text, such as the translation of a comment after a line is added above the comment. The line keeps the command of the version it was made for. Clicking it works as follows:
 
 - The line of a translation or of `Translation failed`, and `Retry`, act on their range where it is now. In code, that range must still be a whole comment.
 - `Translate` follows where the comment starts and translates the whole comment that starts there now, also after the comment was edited or extended.
@@ -80,7 +80,7 @@ These lines, except `Translate in tab`, are refused in these cases:
 - The document was reopened, its text was replaced, or its synchronization was lost.
 - The server no longer has every edit made since the line was made, which happens after very many edits.
 
-Code Actions that name a range work only in the version they were made for, as Zed asks for them again each time. After the language server restarts while a file stays open, Zed keeps the lines of the server that ended. They do nothing until the file is closed and opened again; the server cannot change that.
+Code Actions that name a range work only in the version they were made for, as the editor asks for them again each time. In Zed, after the language server restarts while a file stays open, Zed keeps the CodeLens lines of the server that ended. They do nothing until the file is closed and opened again; the server cannot change that.
 
 ## Deadlines
 
@@ -88,7 +88,7 @@ Code Actions that name a range work only in the version they were made for, as Z
 - The comment translation behind it keeps running after the response ends, for up to the same time from when the translation starts.
 - Selection translations have `selection_timeout_ms`, 30 seconds by default, and tab translations, including a selection opened in a tab, `document_timeout_ms`, 180 seconds, from when they start. Time in the queue comes on top.
 
-The time covers API calls, credential refresh, retries, and streaming. Joining work that is already running never restarts its time; when a selection or tab request with a longer limit joins, the limit grows, counted from the original start. Sign-in and other account operations have limits of their own, which include the time they wait for a choice or a confirmation. The `Settings` menu and a provider's account or key menu have none.
+The time covers API calls, credential refresh, retries, and streaming. Joining work that is already running never restarts its time; when a selection or tab request with a longer limit joins, the limit grows, counted from the original start. Sign-in and other account operations have limits of their own, including time waiting for a choice or confirmation. The `Settings` menu and a provider's account or key menu have none.
 
 ## Automatic retries
 
@@ -103,4 +103,6 @@ An explicit temporary service error, including an overload reported after HTTP 2
 
 Usage limits, account restrictions, and configuration errors pause automatic translation and return an error. After fixing the cause, run a selection or document translation explicitly. Automatic translation resumes when that succeeds; restarting or reconnecting is not needed.
 
-Work accepted before the pause sends no new request and keeps its failure, and the pause is not reported again for each of them. The providers that take an API key also pause for billing, key, model, and permission errors; see Errors and pauses on the [Anthropic API](providers/anthropic.md#errors-and-pauses), [OpenAI API](providers/openai-api.md#errors-and-pauses), and [OpenAI-compatible API](providers/openai-compatible.md#errors-and-pauses) pages. When a document is sent in parts, the success of one part counts as a successful explicit translation, even when the document fails as a whole.
+Work accepted before the pause sends no new request and keeps its failure, and the pause is not reported again for each of them. The providers that take an API key also pause for billing, key, model, and permission errors; see Errors and pauses on the [Anthropic API](providers/anthropic.md#errors-and-pauses), [OpenAI API](providers/openai-api.md#errors-and-pauses), and [OpenAI-compatible API](providers/openai-compatible.md#errors-and-pauses) pages.
+
+When a document is sent in parts, the success of one part counts as a successful explicit translation, even when the document fails as a whole.

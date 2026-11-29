@@ -8,7 +8,7 @@
 
 ## サービスごとの設定
 
-以下の節から、使うサービスの `provider` を選んでください。Zedの設定の `lsp` → `translation-lsp` → `initialization_options` の中に書きます。`initialization_options` 内のほかの項目は、[設定](../configuration.md)で説明するとおりに使えます。
+以下の節から、使うサービスを選んでください。Zedでは `settings.json` の `lsp.translation-lsp.initialization_options` に `provider` を書きます。VS Codeでは、`translationLsp.provider.name` で `OpenAI-compatible API` を選び、`translationLsp.provider.baseUrl` と `translationLsp.provider.model` を設定します。ほかの設定は[設定](../configuration.md)で説明するとおりに使えます。
 
 各節の `base_url` は各サービスの資料にある値です。モデルは例で、モデル名は送り先のサービスでの名前を使います。
 
@@ -68,15 +68,15 @@ PLaMo 3 Translateには、代わりに[PLaMo Translate](plamo-translate.md)の�
 
 ## 設定項目
 
-| 設定 | 既定値 | 規則 |
-| --- | --- | --- |
-| `provider.name` | なし | `"openai_compatible"` でこのプロバイダーを選びます。 |
-| `provider.base_url` | なし | 必須です。要求の送り先のURLで、この後に `/chat/completions` を付けて送ります。`https://` で始まる必要があります。お使いのコンピューターで動くサービスに限り、`http://` も使えます。`localhost`、`127.0.0.1` から `127.255.255.255` までのアドレス、`::1` がこれに当たります。ユーザー名、パスワード、クエリ、フラグメントを含む値と、2,048バイトを超える値は設定エラーです。末尾の `/` は無視します。 |
-| `provider.model` | なし | 必須です。空の値、空白や制御文字を含む値、256バイトを超える値は設定エラーです。指定した値をそのまま送り、別のモデルへ置き換えません。 |
-| `provider.effort` | なし | 省略できます。指定した値を、要求の `reasoning_effort` としてそのまま送ります。省略した場合は `reasoning_effort` を送りません。空の値、空白や制御文字を含む値、64バイトを超える値は設定エラーです。 |
-| `provider.document` | なし | 省略できます。タブに開く翻訳で使うモデルと設定を入れるオブジェクトです。中の値は `provider.model` と `provider.effort` を引き継ぎません。中で省略した値は送りません。タブ翻訳も同じ `base_url` へ送ります。中の未知の項目は設定エラーです。 |
-| `provider.document.model` | なし | `provider.document` を書く場合は必須です。規則は `provider.model` と同じです。 |
-| `provider.document.effort` | なし | 省略できます。規則は `provider.effort` と同じです。 |
+| Zed（`initialization_options`） | VS Code | 既定値 | 規則 |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | なし | `"openai_compatible"` でこのプロバイダーを選びます。 |
+| `provider.base_url` | `translationLsp.provider.baseUrl` | なし | 必須です。要求の送り先のURLで、この後に `/chat/completions` を付けて送ります。`https://` で始まる必要があります。お使いのコンピューターで動くサービス（`localhost`、`127.0.0.1`〜`127.255.255.255`、`::1`）に限り `http://` も使えます。ユーザー名、パスワード、クエリ、フラグメントを含む値と2,048バイトを超える値は設定エラーです。末尾の `/` は無視します。 |
+| `provider.model` | `translationLsp.provider.model` | なし | 必須です。空の値、空白や制御文字を含む値、256バイトを超える値は設定エラーです。指定した値をそのまま送り、別のモデルへ置き換えません。 |
+| `provider.effort` | `translationLsp.provider.effort` | なし | 省略できます。指定した値を、要求の `reasoning_effort` としてそのまま送ります。省略した場合は `reasoning_effort` を送りません。空の値、空白や制御文字を含む値、64バイトを超える値は設定エラーです。 |
+| `provider.document` | — | なし | 省略できます（Zedのオブジェクト。VS Codeでは下の `translationLsp.provider.document.*` を設定）。タブに開く翻訳で使うモデルと設定です。中の値は `provider.*` を引き継がず、省略した値は送りません。タブ翻訳も同じ `base_url` へ送ります。未知の項目は設定エラーです。 |
+| `provider.document.model` | `translationLsp.provider.document.model` | なし | `provider.document` を使う場合は必須です。規則は `provider.model` と同じです。 |
+| `provider.document.effort` | `translationLsp.provider.document.effort` | なし | 省略できます。規則は `provider.effort` と同じです。 |
 
 `reasoning_effort` に使える値はサービスごとに違うため、サーバーは値の形だけを検査します。Gemini APIの資料によると、`minimal`、`low`、`medium`、`high` などの値を受け付けます。それぞれをモデルの推論の段階に置き換えます。Ollamaの資料によると、使える値はモデルによって違います。
 
@@ -93,7 +93,7 @@ PLaMo 3 Translateには、代わりに[PLaMo Translate](plamo-translate.md)の�
 }
 ```
 
-`provider.document` の中に書ける値は、上の表にあります。上のモデルは例です。
+VS Codeでは、`translationLsp.provider.document.model` に `anthropic/claude-sonnet-5.5` を設定します。`provider.document` の中に書ける値は、上の表にあります。上のモデルは例です。
 
 `provider.document` を設定したときにどのプロバイダーでも変わる点は、[タブ翻訳だけ別のモデルを使う](../configuration.md#タブ翻訳だけ別のモデルを使う)で説明します。
 
@@ -103,10 +103,10 @@ PLaMo 3 Translateには、代わりに[PLaMo Translate](plamo-translate.md)の�
 
 キーは次の手順で保存します。
 
-1. 対応する文書でZedのコマンドパレットから `editor: toggle code actions` を実行します。メニューから `OpenAI-compatible API key…` を選びます。
+1. 対応する文書でコードアクションを開き（Zedはコマンドパレットから `editor: toggle code actions`、VS Codeはクイックフィックス）、`OpenAI-compatible API key…` を選びます。
 2. `Save OpenAI-compatible API key` を実行します。OSの端末のウィンドウが開き、キーの送り先のアドレスを示して、キーを尋ねます。
 3. キーを貼り付けてEnterを押します。貼り付けた内容は端末に表示されません。キーを入れずにEnterを押すと、何も保存しません。
-4. 保存した旨が表示されたら、Enterを押してZedに戻ります。次の翻訳から、キーを `Authorization: Bearer` として送ります。言語サーバーの再起動は要りません。
+4. 保存した旨が表示されたら、Enterを押してエディターに戻ります。次の翻訳から、キーを `Authorization: Bearer` として送ります。言語サーバーの再起動は要りません。
 
 キーが保存されている間、メニューは次の項目に変わります。
 
@@ -129,7 +129,7 @@ PLaMo 3 Translateには、代わりに[PLaMo Translate](plamo-translate.md)の�
 
 [OpenAI API](openai-api.md)のプロバイダーはファイル `api-key-https-api.openai.com-443` を使います。そのため、`https://api.openai.com` のキーは2つのプロバイダーで共有します。
 
-キーは、端末からファイルへ渡ります。Zedの設定には書かず、環境変数も、Zedとサーバーの間のメッセージも通りません。
+キーは、端末からファイルへ渡ります。エディターの設定には書かず、環境変数も、エディターとサーバーの間のメッセージも通りません。
 
 キーのファイルが空のとき、キー以外のものを含むとき、権限が緩いときは、使えないファイルとして、直すか削除するまで翻訳を設定エラーで止めます。
 

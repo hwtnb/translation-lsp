@@ -6,6 +6,8 @@
 
 ## 最小の設定
 
+Zed（`settings.json`）:
+
 ```json
 {
   "lsp": {
@@ -22,20 +24,20 @@
 }
 ```
 
-`initialization_options` 内のほかの項目は、[設定](../configuration.md)で説明するとおりに使えます。APIキーは設定に書きません。[認証](#認証)のとおりに保存してください。
+VS Codeでは、`Provider: Name`（`translationLsp.provider.name`）で `OpenAI API` を選び、必要に応じて `translationLsp.provider.model` と `translationLsp.provider.effort` を設定します。ほかの設定は[設定](../configuration.md)で説明するとおりに使えます。APIキーは設定に書きません。[認証](#認証)のとおりに保存してください。
 
 ## 設定項目
 
-| 設定 | 既定値 | 規則 |
-| --- | --- | --- |
-| `provider.name` | なし | `"openai_api"` でこのプロバイダーを選びます。 |
-| `provider.model` | `gpt-6-luna` | 省略できます。空の値、空白や制御文字を含む値、256バイトを超える値は設定エラーです。指定した値をそのまま送り、別のモデルへ置き換えません。 |
-| `provider.effort` | `low` | 省略できます。`none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max` のいずれかです。どの要求にも推論の作業量として含めます。 |
-| `provider.speed` | なし | 省略できます。`auto`、`default`、`flex`、`scale`、`priority`、`fast`、`ultrafast` のいずれかで、要求の `service_tier` として送ります。省略した場合は `service_tier` を送りません。`null` と、Anthropic用の `standard` は設定エラーです。 |
-| `provider.document` | なし | 省略できます。タブに開く翻訳で使うモデルと設定を入れるオブジェクトです。中の値は `provider.model`、`provider.effort`、`provider.speed` を引き継ぎません。中で省略した値は、下の行の既定値になります。中の未知の項目は設定エラーです。 |
-| `provider.document.model` | なし | `provider.document` を書く場合は必須です。規則は `provider.model` と同じです。 |
-| `provider.document.effort` | `low` | 省略できます。選べる値は `provider.effort` と同じです。 |
-| `provider.document.speed` | なし | 省略できます。選べる値は `provider.speed` と同じです。 |
+| Zed（`initialization_options`） | VS Code | 既定値 | 規則 |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | なし | `"openai_api"` でこのプロバイダーを選びます。 |
+| `provider.model` | `translationLsp.provider.model` | `gpt-6-luna` | 省略できます。空の値、空白や制御文字を含む値、256バイトを超える値は設定エラーです。指定した値をそのまま送り、別のモデルへ置き換えません。 |
+| `provider.effort` | `translationLsp.provider.effort` | `low` | 省略できます。`none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max` のいずれかです。どの要求にも推論の作業量として含めます。 |
+| `provider.speed` | `translationLsp.provider.speed` | なし | 省略できます。`auto`、`default`、`flex`、`scale`、`priority`、`fast`、`ultrafast` のいずれかで、要求の `service_tier` として送ります。省略した場合は `service_tier` を送りません。`null` とAnthropic用の `standard` は設定エラーです。 |
+| `provider.document` | — | なし | 省略できます（Zedのオブジェクト。VS Codeでは下の `translationLsp.provider.document.*` を設定）。タブに開く翻訳で使うモデルと設定です。中の値は `provider.*` を引き継がず、省略すると下の既定値になります。未知の項目は設定エラーです。 |
+| `provider.document.model` | `translationLsp.provider.document.model` | なし | `provider.document` を使う場合は必須です。規則は `provider.model` と同じです。 |
+| `provider.document.effort` | `translationLsp.provider.document.effort` | `low` | 省略できます。選べる値は `provider.effort` と同じです。 |
+| `provider.document.speed` | `translationLsp.provider.document.speed` | なし | 省略できます。選べる値は `provider.speed` と同じです。 |
 
 選べる値は、ChatGPTプロバイダーと同じです。モデルごとに受け付ける作業量は一部だけで、OpenAIの資料によると、`none` や `minimal` を拒否するモデルもあります。組織で使えないモデル、作業量、速度を指定すると、エラーになります。
 
@@ -52,7 +54,7 @@
 }
 ```
 
-`provider.document` の中に書ける値と、省略したときの既定値は、上の表にあります。上のモデルと作業量は例です。
+VS Codeでは、`translationLsp.provider.document.model` に `gpt-6.1-sol`、`translationLsp.provider.document.effort` に `medium` を設定します。`provider.document` の中に書ける値と、省略したときの既定値は、上の表にあります。上のモデルと作業量は例です。
 
 `provider.document` を設定したときにどのプロバイダーでも変わる点は、[タブ翻訳だけ別のモデルを使う](../configuration.md#タブ翻訳だけ別のモデルを使う)で説明します。
 
@@ -62,10 +64,10 @@
 
 キーは次の手順で保存します。
 
-1. 対応する文書でZedのコマンドパレットから `editor: toggle code actions` を実行します。メニューから `OpenAI API key…` を選びます。
+1. 対応する文書でコードアクションを開き（Zedはコマンドパレットから `editor: toggle code actions`、VS Codeはクイックフィックス）、`OpenAI API key…` を選びます。
 2. `Save OpenAI API key` を実行します。OSの端末のウィンドウが開き、キーを尋ねます。
 3. キーを貼り付けてEnterを押します。貼り付けた内容は端末に表示されません。キーを入れずにEnterを押すと、何も保存しません。
-4. 保存した旨が表示されたら、Enterを押してZedに戻ります。次の翻訳からそのキーを使い、言語サーバーの再起動は要りません。
+4. 保存した旨が表示されたら、Enterを押してエディターに戻ります。次の翻訳からそのキーを使い、言語サーバーの再起動は要りません。
 
 使えるキーが保存されていない間、サーバーのコードアクションは `OpenAI API key…` だけです。保存されている間、メニューは次の項目に変わります。
 
@@ -84,7 +86,7 @@
 | macOS | `~/Library/Application Support/translation-lsp/api-key-https-api.openai.com-443` |
 | Linux | `$XDG_CONFIG_HOME/translation-lsp/api-key-https-api.openai.com-443`。未設定の場合は `~/.config/translation-lsp/api-key-https-api.openai.com-443` |
 
-キーは、端末からファイルへ渡ります。Zedの設定には書かず、環境変数も、Zedとサーバーの間のメッセージも通りません。サーバーは `OPENAI_API_KEY` を読みません。
+キーは、端末からファイルへ渡ります。エディターの設定には書かず、環境変数も、エディターとサーバーの間のメッセージも通りません。サーバーは `OPENAI_API_KEY` を読みません。
 
 使えるキーがなくてもサーバーは起動し、翻訳を依頼すると、APIへ接続せずに設定エラーを返します。
 

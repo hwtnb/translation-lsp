@@ -8,6 +8,8 @@ DeepLは翻訳サービスで、言語モデルではないため、指示文を
 
 ## 最小の設定
 
+Zed（`settings.json`）:
+
 ```json
 {
   "lsp": {
@@ -23,13 +25,13 @@ DeepLは翻訳サービスで、言語モデルではないため、指示文を
 }
 ```
 
-`initialization_options` のほかの設定は、[設定](../configuration.md)のとおりに働きます。APIキーは設定に含めません。[認証](#認証)のとおりに保存してください。
+VS Codeでは、`Provider: Name`（`translationLsp.provider.name`）で `DeepL API` を選び、必要に応じて `translationLsp.targetLanguage` を設定します。ほかの設定は[設定](../configuration.md)のとおりに働きます。APIキーは設定に含めません。[認証](#認証)のとおりに保存してください。
 
 ## 設定項目
 
-| 設定 | 既定値 | 規則 |
-| --- | --- | --- |
-| `provider.name` | なし | `"deepl"` でこのプロバイダーを選びます。 |
+| Zed（`initialization_options`） | VS Code | 既定値 | 規則 |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | なし | `"deepl"` でこのプロバイダーを選びます。 |
 
 このプロバイダーには、ほかの項目はありません。`model` や `document` など、知らない項目は設定エラーです。
 
@@ -45,10 +47,10 @@ DeepLは翻訳サービスで、言語モデルではないため、指示文を
 
 キーは次の手順で保存します。
 
-1. 対応する文書でZedのコマンドパレットから `editor: toggle code actions` を実行します。メニューから `DeepL API key…` を選びます。
+1. 対応する文書でコードアクションを開き（Zedはコマンドパレットから `editor: toggle code actions`、VS Codeはクイックフィックス）、`DeepL API key…` を選びます。
 2. `Save DeepL API key` を実行します。OSの端末のウィンドウが開き、キーを尋ねます。
 3. キーを貼り付けてEnterを押します。貼り付けた内容は端末に表示されません。キーを入れずにEnterを押すと、何も保存しません。
-4. 保存した旨が表示されたら、Enterを押してZedに戻ります。次の翻訳からそのキーを使い、言語サーバーの再起動は要りません。
+4. 保存した旨が表示されたら、Enterを押してエディターに戻ります。次の翻訳からそのキーを使い、言語サーバーの再起動は要りません。
 
 DeepL API Freeのキー（末尾が `:fx`）は、`https://api-free.deepl.com` に送ります。それ以外のキーは `https://api.deepl.com` に送ります。送り先を変える設定はありません。
 
@@ -69,7 +71,7 @@ DeepL API Freeのキー（末尾が `:fx`）は、`https://api-free.deepl.com` �
 | macOS | `~/Library/Application Support/translation-lsp/deepl-api-key` |
 | Linux | `$XDG_CONFIG_HOME/translation-lsp/deepl-api-key`。未設定の場合は `~/.config/translation-lsp/deepl-api-key` |
 
-キーは、端末からファイルへ渡ります。Zedの設定には書かず、環境変数も、Zedとサーバーの間のメッセージも通りません。
+キーは、端末からファイルへ渡ります。エディターの設定には書かず、環境変数も、エディターとサーバーの間のメッセージも通りません。
 
 使えるキーがなくてもサーバーは起動し、翻訳を依頼すると、APIへ接続せずに設定エラーを返します。
 

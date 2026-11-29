@@ -4,11 +4,11 @@
 
 Select the `openai_compatible` provider to translate with a service that accepts the Chat Completions requests of the OpenAI API, such as OpenRouter, the Gemini API, Ollama, or LM Studio.
 
-`base_url` names the service: requests go there. An API key is sent with them only when you have saved one for that service from the `OpenAI-compatible API key…` code action.
+`base_url` names the service: requests go there. An API key is sent with them only when you have saved one for that service from the `OpenAI-compatible API key…` Code Action.
 
 ## Settings for each service
 
-Choose the `provider` of the service you use from the sections below, and write it in `initialization_options` under `lsp` → `translation-lsp` in the Zed settings. The other settings in `initialization_options` work as described under [Configuration](../configuration.md).
+Choose the service you use from the sections below. In Zed, write the `provider` object in `lsp.translation-lsp.initialization_options` of `settings.json`. In VS Code, choose `OpenAI-compatible API` in `translationLsp.provider.name`, and set `translationLsp.provider.baseUrl` and `translationLsp.provider.model`. The other settings work as described under [Configuration](../configuration.md).
 
 The `base_url` values are those in each service's documentation. The models are examples; model names are those of the service you send to.
 
@@ -68,15 +68,15 @@ A key saved for one service is not sent to another: a Gemini API key is not sent
 
 ## Settings
 
-| Setting | Default | Rules |
-| --- | --- | --- |
-| `provider.name` | None | `"openai_compatible"` selects this provider. |
-| `provider.base_url` | None | Required. The URL that requests go to with `/chat/completions` after it. It must start with `https://`, or with `http://` for a service on your computer: `localhost`, an address from `127.0.0.1` to `127.255.255.255`, or `::1`. A user name, a password, a query, or a fragment is a settings error, as is a value longer than 2,048 bytes. A `/` at the end is ignored. |
-| `provider.model` | None | Required. Empty values, values that contain whitespace or control characters, and values longer than 256 bytes are settings errors. The value is sent as written, without substituting another model. |
-| `provider.effort` | None | Optional. Sent as the request's `reasoning_effort` as written. When omitted, no `reasoning_effort` is sent. Empty values, values that contain whitespace or control characters, and values longer than 64 bytes are settings errors. |
-| `provider.document` | None | Optional. An object holding the model and options for translations opened in a tab. Its values are not inherited from `provider.model` or `provider.effort`: a value omitted inside it is not sent. Tab translations go to the same `base_url`. Unknown fields inside it are settings errors. |
-| `provider.document.model` | None | Required when `provider.document` is present. The rules of `provider.model` apply. |
-| `provider.document.effort` | None | Optional. The rules of `provider.effort` apply. |
+| Zed (`initialization_options`) | VS Code | Default | Rules |
+| --- | --- | --- | --- |
+| `provider.name` | `translationLsp.provider.name` | None | `"openai_compatible"` selects this provider. |
+| `provider.base_url` | `translationLsp.provider.baseUrl` | None | Required. The URL that requests go to with `/chat/completions` after it. Must start with `https://`, or `http://` for `localhost`, `127.0.0.1`–`127.255.255.255`, or `::1`. A user name, password, query, or fragment is a settings error, as is a value longer than 2,048 bytes. A trailing `/` is ignored. |
+| `provider.model` | `translationLsp.provider.model` | None | Required. Empty values, values with whitespace or control characters, and values longer than 256 bytes are settings errors. The value is sent as written, without substituting another model. |
+| `provider.effort` | `translationLsp.provider.effort` | None | Optional. Sent as the request's `reasoning_effort` as written. When omitted, no `reasoning_effort` is sent. Empty values, values with whitespace or control characters, and values longer than 64 bytes are settings errors. |
+| `provider.document` | — | None | Optional (Zed object; in VS Code, set the `translationLsp.provider.document.*` settings below). Holds the model and options for tab translations. Values are not inherited from `provider.*`; omitted values are not sent. Tab translations go to the same `base_url`. Unknown fields are settings errors. |
+| `provider.document.model` | `translationLsp.provider.document.model` | None | Required when `provider.document` is used. The rules of `provider.model` apply. |
+| `provider.document.effort` | `translationLsp.provider.document.effort` | None | Optional. The rules of `provider.effort` apply. |
 
 Each service takes `reasoning_effort` values of its own, so the server checks only their form. According to the Gemini API documentation, it takes values such as `minimal`, `low`, `medium`, and `high`, and turns each into the reasoning level of the model. According to the Ollama documentation, the values a model takes depend on the model.
 
@@ -93,7 +93,7 @@ Unknown fields are rejected: there is no setting for the API key. Restart the la
 }
 ```
 
-The values that `provider.document` accepts are in the table above. The models above are examples.
+In VS Code, set `translationLsp.provider.document.model` to `anthropic/claude-sonnet-5.5`. The values that `provider.document` accepts are in the table above. The models above are examples.
 
 What `provider.document` changes for every provider is described under [Tab translations with another model](../configuration.md#tab-translations-with-another-model).
 
@@ -103,10 +103,10 @@ A service that needs no key, such as Ollama or LM Studio on your computer, is us
 
 To save a key:
 
-1. In a supported document, run `editor: toggle code actions` from Zed's Command Palette and choose `OpenAI-compatible API key…`.
+1. In a supported document, open Code Actions (Zed: `editor: toggle code actions` from the Command Palette; VS Code: Quick Fix) and choose `OpenAI-compatible API key…`.
 2. Run `Save OpenAI-compatible API key`. A terminal window of the OS opens, names the address the key will be sent to, and asks for the key.
 3. Paste the key and press Enter. The terminal does not show what you paste. Pressing Enter without a key saves nothing.
-4. When the terminal reports that the key was saved, press Enter and return to Zed. The next translation sends the key as `Authorization: Bearer`, without a language server restart.
+4. When the terminal reports that the key was saved, press Enter and return to your editor. The next translation sends the key as `Authorization: Bearer`, without a language server restart.
 
 While a key is saved, the menu has these items instead:
 
@@ -129,7 +129,7 @@ Each key has a file of its own in the server's credential directory, checked as 
 
 The [OpenAI API](openai-api.md) provider uses the file `api-key-https-api.openai.com-443`, so the two providers share the key for `https://api.openai.com`.
 
-The key reaches the file from the terminal. It is not written in the Zed settings and does not pass through an environment variable or through the messages between Zed and the server.
+The key reaches the file from the terminal. It is not written in editor settings and does not pass through an environment variable or through the messages between the editor and the server.
 
 A key file that cannot be used, because it is empty, holds something besides the key, or is not private, stops translations with a settings error until you correct or remove it.
 
