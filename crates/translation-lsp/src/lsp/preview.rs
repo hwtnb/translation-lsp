@@ -281,8 +281,6 @@ mod tests {
 
     use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 
-    use crate::providers::chatgpt::test_support::Fixture;
-
     use super::*;
 
     #[test]
@@ -370,11 +368,8 @@ mod tests {
         assert_eq!(fenced_text(source), format!("`````text\n{source}\n`````"));
     }
 
-    #[tokio::test(flavor = "current_thread")]
-    async fn header_and_rule_leave_both_provider_bodies_literal() {
-        let fixture = Fixture::new().await;
-        let auth = fixture.auth();
-        fixture.connected(&auth, 3600).await;
+    #[test]
+    fn header_and_rule_leave_both_provider_bodies_literal() {
         let source =
             "\t`id` 🚀\r\n````\r\n<script>**text**</script> ![image](https://example.invalid/)";
         for (note, format) in [
@@ -387,7 +382,7 @@ mod tests {
             (None, HoverFormat::Markdown),
         ] {
             let mut preview = Preview::new(
-                auth.key().unwrap(),
+                (),
                 Range::new(Position::new(0, 0), Position::new(0, 1)),
                 source.into(),
                 false,
@@ -431,7 +426,6 @@ mod tests {
                 Event::Html(_) | Event::InlineHtml(_) | Event::Start(Tag::Image { .. })
             )));
         }
-        assert!(fixture.state.lock().unwrap().records.is_empty());
     }
 
     fn value<C>(preview: &Preview<C>) -> String {

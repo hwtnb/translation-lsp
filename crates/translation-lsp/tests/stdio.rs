@@ -2061,12 +2061,18 @@ fn comment_and_markdown_selection_preview_leave_source_unchanged() {
             started.elapsed() >= Duration::from_millis(35),
             "Listing candidates must not start or cache a translation"
         );
-        assert_preview(
-            &client.hover(uri, range["start"].clone()),
-            selected,
-            translated,
-            &range,
-        );
+        let hover = client.hover(uri, range["start"].clone());
+        assert_preview(&hover, selected, translated, &range);
+        if language == "markdown" {
+            let markdown = hover["contents"]["value"].as_str().unwrap();
+            let code: Vec<_> = Parser::new(markdown)
+                .filter_map(|event| match event {
+                    Event::Code(code) => Some(code.into_string()),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(code, ["retry_count"]);
+        }
         // Hover has no selection payload: the preview survives clearing the selection.
         assert_preview(
             &client.hover(uri, range["end"].clone()),
@@ -2145,7 +2151,7 @@ fn a_selected_term_is_shown_as_a_dictionary_entry() {
 }
 
 #[test]
-fn whole_line_whitespace_is_preserved_and_multiple_ranges_remain_readable() {
+fn whole_line_selections_with_whitespace_keep_their_hover_ranges() {
     let mut client = Client::new(&[]);
     let uri = "file:///two-selections.md";
     let comment = format!("    {}\r\n", COMMENT.replace('\n', "\r\n"));
@@ -3922,7 +3928,7 @@ fn python_docstring_and_comment_hover_use_canonical_bodies() {
 }
 
 #[test]
-fn json_yaml_and_toml_samples_translate_their_comment_groups() {
+fn language_samples_expose_their_comment_groups() {
     let mut client = Client::new(&[]);
     for (uri, language, source) in [
         ("file:///comment.js", "javascript", sample!("comment.js")),
@@ -4013,6 +4019,12 @@ fn json_yaml_and_toml_samples_translate_their_comment_groups() {
             &["\n", "\r\n", "\r"]
         };
         let comment_starts: &[&str] = match language {
+            "yaml" | "toml" | "graphql" | "makefile" | "shellscript" | "dockerfile" => {
+                &["# Retry", "# Wait this long"]
+            }
+            "powershell" => &["# Retry", "<#"],
+            "lua" => &["-- Retry", "--[[", "--- Returns"],
+            "zig" => &["// Retry", "/// Returns"],
             "terraform" => &[
                 "# Retry",
                 "// Keep",
@@ -6257,7 +6269,7 @@ fn only_requests_of_another_shape_are_errors() {
 }
 
 #[test]
-fn symbol_hovers_leave_a_place_to_comment_hover() {
+fn concurrent_symbol_and_comment_hover_requests_all_receive_their_translations() {
     let options = json!({"translation_limits": {"work": {"concurrent": 1}}});
     let mut client = symbol_client(&["--mock-delay-ms", "300"], options);
     let first = client.request_symbol(NAME, &[WAITING]);

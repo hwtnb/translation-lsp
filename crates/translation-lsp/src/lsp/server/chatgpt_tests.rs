@@ -26,8 +26,21 @@ mod usage;
 mod worker;
 
 #[tokio::test(flavor = "current_thread")]
-async fn manual_indented_selections_translate_in_code_plain_text_and_markdown() {
-    for language in ["rust", "plaintext", "markdown"] {
+async fn manual_selections_send_the_selected_bytes_in_code_plain_text_and_markdown() {
+    let comment = "    // Translate this indented comment.";
+    let comment_end = Position::new(0, comment.len() as u32);
+    for (language, selected, after, end) in [
+        ("rust", comment, "", comment_end),
+        ("plaintext", comment, "", comment_end),
+        ("markdown", comment, "", comment_end),
+        ("markdown", "`code`", "", Position::new(0, 6)),
+        (
+            "markdown",
+            "    Example prose.\r\n",
+            "Outside the selection.",
+            Position::new(1, 0),
+        ),
+    ] {
         let fixture = Fixture::new().await;
         let auth = fixture.auth();
         fixture.connected(&auth, 3600).await;
@@ -46,16 +59,16 @@ async fn manual_indented_selections_translate_in_code_plain_text_and_markdown() 
         )
         .unwrap();
         let uri: Uri = "file:///selection.rs".parse().unwrap();
-        let source = "    // Translate this indented comment.";
-        let range = Range::new(Position::new(0, 0), Position::new(0, source.len() as u32));
+        let range = Range::new(Position::new(0, 0), end);
+        let source = format!("{selected}{after}");
         server.documents.insert(
             uri.clone(),
-            Document::new(1, 1, language.into(), source.into()),
+            Document::new(1, 1, language.into(), source.clone()),
         );
         let actions = markdown_actions(&mut server, &uri, range);
         assert!(
             server.selection.is_none(),
-            "Indented Markdown must not auto-translate"
+            "Unexpected automatic selection for {selected:?} in {language}"
         );
         let command = actions
             .into_iter()
@@ -77,10 +90,10 @@ async fn manual_indented_selections_translate_in_code_plain_text_and_markdown() 
             .finish(&connection, next(&completions).await)
             .unwrap();
         let document = &server.documents[&uri];
-        assert_eq!(document.text(), Some(source));
+        assert_eq!(document.text(), Some(source.as_str()));
         assert_eq!(
             server.cache.latest(&uri).unwrap().translation,
-            format!("訳{source}")
+            format!("訳{selected}")
         );
         let state = fixture.state.lock().unwrap();
         let requests: Vec<_> = state
@@ -90,7 +103,8 @@ async fn manual_indented_selections_translate_in_code_plain_text_and_markdown() 
             .collect();
         assert_eq!(requests.len(), 1);
         let request: Value = serde_json::from_str(&requests[0].body).unwrap();
-        assert_eq!(request["input"][0]["content"], prompt::message(source));
+        let message = request["input"][0]["content"].as_str().unwrap();
+        assert_eq!(prompt::source(message), selected);
         assert!(client.receiver.try_iter().any(|message| matches!(message,
             Message::Notification(n) if n.params["message"].as_str().is_some_and(|m| m.contains("Translation ready")))));
     }

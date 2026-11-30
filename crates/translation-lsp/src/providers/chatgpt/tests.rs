@@ -1111,45 +1111,6 @@ async fn responses_can_outlast_the_common_http_timeout_without_changing_oauth() 
     );
 }
 
-#[tokio::test(flavor = "current_thread")]
-async fn manual_selections_reach_http() {
-    let fixture = Fixture::new().await;
-    let auth = fixture.auth();
-    fixture.connected(&auth, 3600).await;
-    let provider = ChatGptProvider::synthetic(
-        auth.clone(),
-        format!("{}/v1", fixture.base),
-        "synthetic-model".into(),
-    );
-    for body in [
-        "`code`",
-        "    Example prose.",
-        "    // Translate this comment.",
-    ] {
-        let translated = provider
-            .translate(
-                Intent::Automatic,
-                Output::Range,
-                body,
-                "ja",
-                provider.context().unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(translated.text, format!("訳{body}"));
-        let mut state = fixture.state.lock().unwrap();
-        let requests: Vec<_> = state
-            .records
-            .iter()
-            .filter(|record| record.path == "/v1/responses")
-            .collect();
-        assert_eq!(requests.len(), 1);
-        let request: Value = serde_json::from_str(&requests[0].body).unwrap();
-        assert_eq!(request["input"][0]["content"], prompt::message(body));
-        state.records.clear();
-    }
-}
-
 /// Only an automatic request asks for the line of languages, and only its
 /// reply is read as text already in the target language when every code in
 /// that line is the target language.
