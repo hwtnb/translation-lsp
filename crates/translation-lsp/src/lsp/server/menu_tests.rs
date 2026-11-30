@@ -555,7 +555,7 @@ fn a_client_that_names_choose_picks_a_menu_choice_by_its_id() {
         menu.params,
         json!({
             "kind": "menu",
-            "message": "Automatic translation: On (comment Hover and automatic selection translation)",
+            "message": "Automatic translation: On (comment Hover, symbol Hover, and automatic selection translation)",
             "choices": [
                 {"id": "0", "title": TURN_OFF},
                 {"id": "1", "title": OPEN_SETTINGS}

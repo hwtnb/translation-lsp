@@ -137,7 +137,7 @@ VS Codeでは、`translationLsp.provider.document.model` に `anthropic/claude-s
 
 サーバーは使用量や費用を数えません。サービスで確認してください。`provider.document` を設定すると、タブ翻訳にはそこで指定したモデルを使います。
 
-コメントのホバーとMarkdownの選択による自動翻訳は、[使い方](../usage.md)のとおり、確認なしに要求を送ります。
+コメントのホバー、VS Codeのシンボルのホバー、Markdownの選択による自動翻訳は、[使い方](../usage.md)のとおり、確認なしに要求を送ります。
 
 お使いのコンピューターで動くモデルは、既定の期限より時間がかかることがあります。翻訳が期限切れになる場合は、`hover_timeout_ms`、`selection_timeout_ms`、`document_timeout_ms` を大きくしてください。[タイミング](../configuration.md#タイミング)を参照してください。
 

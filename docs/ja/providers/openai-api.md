@@ -94,7 +94,7 @@ VS Codeでは、`translationLsp.provider.document.model` に `gpt-6.1-sol`、`tr
 
 APIの利用は、キーを発行したOpenAI Platformの組織に課金されます。ChatGPTのプランに含まれる利用枠とは別です。`provider.document` を設定すると、タブ翻訳にはそこで指定したモデルの料金がかかります。
 
-コメントのホバーとMarkdownの選択による自動翻訳は、[使い方](../usage.md)のとおり、確認なしに要求を送ります。
+コメントのホバー、VS Codeのシンボルのホバー、Markdownの選択による自動翻訳は、[使い方](../usage.md)のとおり、確認なしに要求を送ります。
 
 `OpenAI API key…` のメニューは、キーの保存、置き換え、削除を行います。使用量を開くコマンドはありません。使用量はOpenAI Platformで確認できます。
 

@@ -5,8 +5,10 @@ import {
   ErrorAction,
   type ErrorHandler,
   ExecuteCommandRequest,
+  type Hover,
   LanguageClient,
   type LanguageClientOptions,
+  type ProvideHoverSignature,
   RevealOutputChannelOn,
   State,
   type StaticFeature,
@@ -22,6 +24,7 @@ import {
   locateServer,
   pickUserValue,
 } from "./settings";
+import { PREPARE_HOVER, SymbolHovers, TRANSLATE_HOVER, translatesHovers } from "./symbolHover";
 import { SHOW_TRANSLATION, type Shown, TranslationThreads, tellUntold } from "./translation";
 
 /** The request with which the server asks for the settings of this extension. */
@@ -38,6 +41,8 @@ interface Server extends ProcessOwner {
 
 let lifecycle: Lifecycle<Server> | undefined;
 let threads: TranslationThreads | undefined;
+/** The Hovers of every client, as a restart ends no collection in progress. */
+const symbolHovers = new SymbolHovers();
 /**
  * The mark of the notice that settings changed, while it is shown and no
  * restart came after it, so that it is not shown twice.
@@ -274,8 +279,63 @@ function buildClientOptions(
           return undefined;
         }
       },
+      provideHover: (document, position, token, next) =>
+        provideHover(getServer(), document, position, token, next),
     },
   };
+}
+
+/** The Hover of the server of `server`, or the translation of what the other extensions show. */
+function provideHover(
+  server: Server,
+  document: vscode.TextDocument,
+  position: vscode.Position,
+  token: vscode.CancellationToken,
+  next: ProvideHoverSignature,
+): Promise<vscode.Hover | undefined> {
+  const { client } = server;
+  const uri = document.uri.toString();
+  const makeParams = (version: number) => ({
+    textDocument: { ...client.code2ProtocolConverter.asTextDocumentIdentifier(document), version },
+    position: client.code2ProtocolConverter.asPosition(position),
+  });
+
+  return symbolHovers.provide({
+    place: `${uri} ${position.line}:${position.character}`,
+    canceled: token,
+    next: async () => next(document, position, token),
+    isEligible: () =>
+      document.languageId !== "markdown" &&
+      document.languageId !== "plaintext" &&
+      vscode.window.visibleTextEditors.some((editor) => editor.document.uri.toString() === uri),
+    getConnection: () => findHoverConnection(server),
+    getVersion: () => (document.isClosed ? undefined : document.version),
+    async prepare(version) {
+      const prepared = await client.sendRequest<{ proceed: boolean }>(
+        PREPARE_HOVER,
+        makeParams(version),
+        token,
+      );
+      return prepared.proceed;
+    },
+    collect: () =>
+      vscode.commands.executeCommand("vscode.executeHoverProvider", document.uri, position),
+    async translate(version, contents) {
+      const hover = await client.sendRequest<Hover | null>(
+        TRANSLATE_HOVER,
+        { ...makeParams(version), contents },
+        token,
+      );
+      return client.protocol2CodeConverter.asHover(hover);
+    },
+  });
+}
+
+/** What tells the connection to the server of `server` from its next one, if it translates Hovers. */
+function findHoverConnection({ client, retired }: Server): unknown {
+  const { initializeResult } = client;
+  const running = client.state === State.Running && !retired;
+  return running && translatesHovers(initializeResult?.capabilities) ? initializeResult : undefined;
 }
 
 /** Tells that the server failed to initialize, with a button that opens the settings. */

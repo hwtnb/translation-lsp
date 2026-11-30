@@ -102,6 +102,7 @@ The DeepL API, Google Cloud Translation, and PLaMo Translate take no instruction
 | Zed (`initialization_options`) | VS Code | What it turns on or off | Language IDs |
 | --- | --- | --- | --- |
 | `features.comment_hover` | `translationLsp.features.commentHover` | Starting a translation by Hover over a comment. | All language IDs below except `markdown` and `plaintext` |
+| `features.symbol_hover` | `translationLsp.features.symbolHover` | In VS Code, starting a translation by [Hover over a name](usage.md#symbol-hover). It changes nothing in Zed. | All language IDs below except `markdown` and `plaintext` |
 | `features.automatic_selection` | `translationLsp.features.automaticSelection` | Starting a translation after a stable Markdown selection. | `markdown` |
 | `features.selection_action` | `translationLsp.features.selectionAction` | The `Translate selection to …` Code Action. | Every language ID in the table below |
 | `features.document_action` | `translationLsp.features.documentAction` | The `Translate selection to … and open in tab` and `Translate document to … and open in tab` Code Actions. | `markdown`, `plaintext` |
@@ -279,7 +280,7 @@ The server cleans the folder after it starts and then every six hours, apart fro
 
 Turning `disk_cache` off leaves the files in place. To remove them, choose `Delete all cached translations`, which removes every translation in the folder, including those of other providers and models, even with `disk_cache` off, or remove the folder.
 
-With `disk_cache` on, the other deletion commands also remove the files of what they delete; while it is off, they leave the files. See [Deleting cached translations](usage.md#deleting-cached-translations).
+With `disk_cache` on, the other deletion commands also remove the files of what they delete. With it off, the files stay. A comment and a symbol Hover that send the same text share a file, so deleting translations of a document can remove a file used by symbol Hover. See [Deleting cached translations](usage.md#deleting-cached-translations).
 
 ## Timing
 
@@ -299,7 +300,7 @@ Translation size limits belong to `translation_limits` (`translationLsp.translat
 
 | Zed (`initialization_options`) | VS Code | Default | Applies to |
 | --- | --- | --- | --- |
-| `translation_limits.input_kib.hover` | `translationLsp.translationLimits.inputKib.hover` | `16` | New comment Hover requests, Markdown background translation, and manual selection translations shown in Hover. |
+| `translation_limits.input_kib.hover` | `translationLsp.translationLimits.inputKib.hover` | `16` | New comment Hover requests, each content of symbol Hover, Markdown background translation, and manual selection translations shown in Hover. |
 | `translation_limits.input_kib.document` | `translationLsp.translationLimits.inputKib.document` | `1024` | Whole documents and selections translated into a separate tab. |
 | `translation_limits.output_kib` | `translationLsp.translationLimits.outputKib` | `4096` | Completed translations, regardless of display destination. |
 
@@ -325,14 +326,14 @@ Each count is a positive integer:
 | `translation_limits.work.admitted` | `translationLsp.translationLimits.work.admitted` | `8` | Running and queued translations, including canceled ones until their workers end. |
 | `translation_limits.work.concurrent` | `translationLsp.translationLimits.work.concurrent` | `2` | Translations running at once. |
 | `translation_limits.work.documents` | `translationLsp.translationLimits.work.documents` | `1` | Pieces of work started as tab translations at once. |
-| `translation_limits.work.automatic` | `translationLsp.translationLimits.work.automatic` | `3` | Translations kept by comment Hover or automatic selection without a manual or tab request. |
+| `translation_limits.work.automatic` | `translationLsp.translationLimits.work.automatic` | `3` | Translations kept by comment Hover, symbol Hover, or automatic selection without a manual or tab request. |
 | `translation_limits.work.hover_waiters` | `translationLsp.translationLimits.work.hoverWaiters` | `16` | Hover responses waiting at once. |
 | `translation_limits.cache.entries` | `translationLsp.translationLimits.cache.entries` | `64` | Combined successful, failed, and tab cache entries across all documents. |
 | `translation_limits.cache.capacity_kib` | `translationLsp.translationLimits.cache.capacityKib` | `16384` | Stored text of cache entries, in KiB, not total process memory. |
 
 The work counts must satisfy `documents <= concurrent <= admitted` and `automatic < admitted`. This leaves room to accept explicit requests, but does not keep a worker idle. Increasing concurrency can increase simultaneous provider usage.
 
-The effective cache capacity is the greater of `cache.capacity_kib` and `output_kib`, so one maximum-size result can fit. The translations kept in memory by what was sent, described under [Cache](behavior.md#cache), take the same two limits of their own.
+The effective cache capacity is the greater of `cache.capacity_kib` and `output_kib`, so one maximum-size result can fit. The translations kept in memory by what was sent, described under [Cache](behavior.md#cache), take the same two limits of their own, and those of symbol Hover take them once more.
 
 Metadata, source documents, in-flight input, and temporary tab files are outside this text budget. Defaults are a starting point for sequential reading, not measured provider or hardware limits. Omitted nested fields retain their defaults; restart the language server after changing them.
 

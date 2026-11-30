@@ -94,7 +94,7 @@ Without a usable key the server still starts, and a translation request returns 
 
 API usage is billed to the OpenAI Platform organization that owns the key. It is separate from the usage included in a ChatGPT plan. With `provider.document`, tab translations are billed at the rates of the model named there.
 
-Automatic comment Hover and Markdown selection translation send requests without a confirmation, as described under [Usage](../usage.md).
+Comment Hover, symbol Hover in VS Code, and automatic Markdown selection send requests without a confirmation, as described under [Usage](../usage.md).
 
 The `OpenAI API key…` menu saves, replaces, and removes the key. It has no usage command; usage is shown in the OpenAI Platform.
 

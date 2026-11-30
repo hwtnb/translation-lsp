@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use std::time::{Duration, Instant};
 
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};

@@ -79,7 +79,7 @@ Without a usable key the server still starts, and a translation request returns 
 
 Google charges the characters of the text it translates to the billing account of the key's project. The prices and the free usage are on Google's pricing page for Cloud Translation. Translations opened in a tab are sent and charged like any other.
 
-Automatic comment Hover and Markdown selection translation send requests without a confirmation, as described under [Usage](../usage.md).
+Comment Hover, symbol Hover in VS Code, and automatic Markdown selection send requests without a confirmation, as described under [Usage](../usage.md).
 
 The `Google Cloud API key…` menu saves, replaces, and removes the key. It has no usage command; usage and quotas are shown in the Google Cloud console.
 
@@ -89,7 +89,7 @@ The text submitted for translation is described under [What is sent](../usage.md
 
 Each request goes to `https://translation.googleapis.com/language/translate/v2` and carries the key in the `X-goog-api-key` header, not in the address. One request holds at most 128 segments and 48 KiB of them. A longer text is sent in several requests, one after another, and is shown only when every request has succeeded.
 
-With `source_language` set to `auto`, the API reports the language it detected in each segment, which decides whether comment Hover and automatic Markdown selection show anything, as described under [Text already in the target language](../usage.md#text-already-in-the-target-language). The API takes `zh-CN` or `zh` for Chinese (Simplified) and `zh-TW` for Chinese (Traditional), so `zh` and `zh-CN` are compared as the same language, and `zh-TW` is not.
+With `source_language` set to `auto`, the API reports the language it detected in each segment, which decides whether comment Hover, symbol Hover, and automatic Markdown selection show anything, as described under [Text already in the target language](../usage.md#text-already-in-the-target-language). The API takes `zh-CN` or `zh` for Chinese (Simplified) and `zh-TW` for Chinese (Traditional), so `zh` and `zh-CN` are compared as the same language, and `zh-TW` is not.
 
 With [`document_split`](../configuration.md#document-split) enabled, a translation opened in a tab can be sent in parts, several at once, and each part is sent in segments as described here, in requests of its own.
 

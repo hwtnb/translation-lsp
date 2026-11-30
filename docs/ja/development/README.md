@@ -76,8 +76,11 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 | [samples/long-document.md](../../../samples/long-document.md) | モック | 部分に分けて送る翻訳。[部分に分けて送る翻訳](#部分に分けて送る翻訳)を参照してください。 |
 | [samples/context-limit.md](../../../samples/context-limit.md) | 実際 | お使いのコンピューターのモデルのコンテキストを確かめるための長い文書。コンテキストはコンピューターによって違い、変えることもできます。`plamo_translate` で、コンテキストがこの文書より小さいときに `Translate document to Japanese (ja) and open in tab` を実行すると、コンテキストの上限のエラーになります。`document_split` を有効にすると、各部分が収まれば訳が開きます。[長い文章](../providers/plamo-translate.md#長い文章)を参照してください。 |
 | [samples/repeated.rs](../../../samples/repeated.rs) | モックと実際 | 依頼を送らずに表示する訳文。[繰り返しの翻訳](#繰り返しの翻訳)を参照してください。 |
-| [samples/comment.rs](../../../samples/comment.rs) | モック、Anthropic API | VS Codeでは、コメントの後ろの `Settings` で、ウィンドウの上部にメニューの一覧が開きます。題名は `Automatic translation: On (comment Hover and automatic selection translation)` です。`Turn off automatic translation` を選ぶと、次のメニューは `Off` になります。翻訳のあと、`Delete all cached translations` はモーダルのダイアログで先に確かめ、`キャンセル` で残します。`anthropic_api` では、コードアクションの `Anthropic API key…` で、題名が `Anthropic API key` のメニューが開きます。`Save Anthropic API key` は、キーを尋ねる端末を開きます。キーを保存したあとの `Remove Anthropic API key` は、モーダルのダイアログで先に確かめます。どちらもAPIを呼びません。 |
+| [samples/comment.rs](../../../samples/comment.rs) | モック | VS Codeでは、コメントの後ろの `Settings` で、ウィンドウの上部にメニューの一覧が開きます。題名は `Automatic translation: On (comment Hover, symbol Hover, and automatic selection translation)` です。`Turn off automatic translation` を選ぶと、次のメニューは `Off` になります。翻訳のあと、`Delete all cached translations` はモーダルのダイアログで先に確かめ、`キャンセル` で残します。 |
+| [samples/comment.rs](../../../samples/comment.rs) | Anthropic API | `anthropic_api` では、コードアクションの `Anthropic API key…` で、題名が `Anthropic API key` のメニューが開きます。`Save Anthropic API key` は、キーを尋ねる端末を開きます。キーを保存したあとの `Remove Anthropic API key` は、モーダルのダイアログで先に確かめます。どちらもAPIを呼びません。 |
 | [samples/icons.rs](../../../samples/icons.rs) | モックと実際 | VS Codeで、訳文の中の `$(sync)` と `$(file)` が、ホバー、CodeLensの行、その行から開いた文で、コードの中でも書いたとおりに見えること。モックの訳文は `$(sync)` で始まります。 |
+| [samples/symbol-hover.ts](../../../samples/symbol-hover.ts) | モックと実際 | VS Codeで、組み込みのTypeScriptの拡張機能を使います。`const limit` の行の `retryLimit` にホバーすると、説明の訳文が、太字、リンク、例のコードとともに出ます。`Waiting` と `url` には1文ずつ出ます。`withoutDescription` には訳文が出ず、翻訳も始まりません。`limit` の上のコメントにホバーすると、コメントの訳文だけが出ます。 |
+| [samples/symbol-hover.ts](../../../samples/symbol-hover.ts) | モックと実際 | 同じ名前にもう一度ホバーすると、説明をプロバイダーに送り直さずに保存した訳文を表示します。`translationLsp.features.symbolHover` をオフにすると、名前には訳文が出なくなり、コメントには出ます。モックのプロバイダーが訳すのは、これらの説明だけです。 |
 
 モックのプロバイダーは、「実際」とだけ書いたサンプルを訳しません。
 
@@ -111,7 +114,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 
 ### stdioのテストの引数
 
-stdioのテストは、実行ファイルを `--mock-delay-ms <ミリ秒>`、`--mock-fail`、`--mock-timeout-ms <ミリ秒>`、`--mock-same-language` 付きで起動します。それぞれ、モックの翻訳を遅らせる、失敗させる、期限を指定の値にする、自動の翻訳で文章をすでに翻訳先の言語だとする、の働きをします。これらの引数はモックのプロバイダーにだけ効きます。
+stdioのテストは、実行ファイルを `--mock-delay-ms <ミリ秒>`、`--mock-fail`、`--mock-timeout-ms <ミリ秒>`、`--mock-same-language`、`--mock-log-requests` 付きで起動します。それぞれ、モックの翻訳を遅らせる、失敗させる、期限を指定の値にする、自動の翻訳で文章をすでに翻訳先の言語だとする、翻訳する文章ごとに標準エラーへ1行書く、の働きをします。これらの引数はモックのプロバイダーにだけ効きます。
 
 ## VS Codeの拡張
 

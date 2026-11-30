@@ -1,7 +1,12 @@
-use super::*;
+use super::{symbol_hover::answer_nothing, *};
 
 impl<P: TranslationProvider> Server<P> {
     pub(super) fn expire(&mut self, connection: &Connection) -> ServerResult<()> {
+        self.expire_work(connection)?;
+        self.schedule_ready()
+    }
+
+    pub(super) fn expire_work(&mut self, connection: &Connection) -> ServerResult<()> {
         self.preview_files.expire(&self.ui);
         let now = Instant::now();
         let tickets: Vec<_> = self
@@ -33,9 +38,12 @@ impl<P: TranslationProvider> Server<P> {
             let error = failure(ErrorCode::RequestFailed, "Translation timed out");
             respond(connection, id, Err(error))?;
         }
+        self.expire_symbol_hovers(connection, now)
+    }
+
+    pub(super) fn schedule_ready(&mut self) -> ServerResult<()> {
         self.start_selection();
-        self.dispatch().map_err(|e| e.message)?;
-        Ok(())
+        self.dispatch().map_err(|e| e.message.into())
     }
 
     pub(super) fn cancel_range(
@@ -67,7 +75,7 @@ impl<P: TranslationProvider> Server<P> {
         for id in self.scheduler.stop_all() {
             refuse_translation(connection, id, ErrorCode::RequestCanceled)?;
         }
-        Ok(())
+        self.stop_symbol_hovers(connection)
     }
 
     pub(super) fn invalidate(&mut self, connection: &Connection, uri: &Uri) -> RequestResult<()> {
@@ -96,6 +104,9 @@ impl<P: TranslationProvider> Server<P> {
         for id in self.scheduler.stop_document(uri) {
             refuse_translation(connection, id, ErrorCode::ContentModified)?;
         }
+        for id in self.scheduler.refuse_symbol_document(uri) {
+            answer_nothing(connection, id)?;
+        }
         Ok(())
     }
 
@@ -109,6 +120,8 @@ impl<P: TranslationProvider> Server<P> {
             refuse_translation(connection, id, ErrorCode::RequestCanceled)
                 .map_err(|error| error.message)?;
         }
+        self.stop_symbol_hovers(connection)
+            .map_err(|error| error.message)?;
         let tickets: Vec<_> = self.administrations.keys().copied().collect();
         for ticket in tickets {
             self.cancel_administration(connection, ticket, ErrorCode::RequestCanceled)
@@ -162,6 +175,13 @@ impl<P: TranslationProvider> Server<P> {
         }
         if self.scheduler.remove_waiter(id) {
             refuse_translation(connection, id.clone(), code)?;
+        }
+        if self.scheduler.remove_symbol_waiter(id) {
+            if matches!(code, ErrorCode::InvalidRequest) {
+                refuse_translation(connection, id.clone(), code)?;
+            } else {
+                answer_nothing(connection, id.clone())?;
+            }
         }
         Ok(())
     }

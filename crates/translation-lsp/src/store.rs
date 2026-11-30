@@ -65,6 +65,18 @@ impl Content {
 #[derive(Clone)]
 pub(crate) struct Store {
     shared: Arc<Shared>,
+    place: Place,
+}
+
+/// Which of the two memories a [`Store`] keeps translations in. The limits
+/// apply to each alone, so that neither drops what the other keeps. Both use
+/// the same directory with `disk_cache`.
+#[derive(Clone, Copy)]
+enum Place {
+    /// Translations of the text of documents.
+    Documents,
+    /// Translations of what other extensions show in Hover.
+    Descriptions,
 }
 
 struct Shared {
@@ -75,7 +87,8 @@ struct Shared {
     source_language: String,
     /// `translation_limits.output_kib`: no longer translation is kept.
     output_limit: usize,
-    memory: Mutex<Memory>,
+    documents: Mutex<Memory>,
+    descriptions: Mutex<Memory>,
     /// The operations on the directory of stored translations, when one can
     /// be found.
     disk: Option<Operator>,
@@ -103,31 +116,45 @@ impl Store {
             .as_ref()
             .filter(|_| disk_enabled)
             .and_then(|disk| disk::start_cleaner(disk.clone(), settings.disk_cache.unused_for()));
+        let memory = || {
+            Mutex::new(Memory {
+                entries: HashMap::new(),
+                order: BTreeMap::new(),
+                clock: 0,
+                changes: 0,
+                #[cfg(test)]
+                reads: 0,
+                bytes: 0,
+                count_limit: limits.cache.entries,
+                byte_limit: limits
+                    .cache
+                    .capacity_kib
+                    .bytes()
+                    .max(limits.output_kib.bytes()),
+            })
+        };
         Self {
+            place: Place::Documents,
             shared: Arc::new(Shared {
                 range,
                 document,
                 source_language: settings.source_language.clone(),
                 output_limit: limits.output_kib.bytes(),
-                memory: Mutex::new(Memory {
-                    entries: HashMap::new(),
-                    order: BTreeMap::new(),
-                    clock: 0,
-                    changes: 0,
-                    #[cfg(test)]
-                    reads: 0,
-                    bytes: 0,
-                    count_limit: limits.cache.entries,
-                    byte_limit: limits
-                        .cache
-                        .capacity_kib
-                        .bytes()
-                        .max(limits.output_kib.bytes()),
-                }),
+                documents: memory(),
+                descriptions: memory(),
                 disk: disk.map(Operator::new),
                 disk_enabled,
                 _cleaner: cleaner,
             }),
+        }
+    }
+
+    /// The same store, for translations of what other extensions show in
+    /// Hover.
+    pub fn for_descriptions(&self) -> Self {
+        Self {
+            shared: self.shared.clone(),
+            place: Place::Descriptions,
         }
     }
 
@@ -148,10 +175,10 @@ impl Store {
     // Each change to memory sends its operation on the disk before the lock
     // is released, so that the disk changes in the same order.
     fn memory(&self) -> MutexGuard<'_, Memory> {
-        self.shared
-            .memory
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock(match self.place {
+            Place::Documents => &self.shared.documents,
+            Place::Descriptions => &self.shared.descriptions,
+        })
     }
 
     /// The disk, when `disk_cache` uses it.
@@ -228,7 +255,7 @@ impl Store {
         memory.insert(key, content);
     }
 
-    /// Forgets the translations of `keys`, in memory and, with
+    /// Forgets the translations of `keys`, in this memory and, with
     /// `disk_cache`, on disk, later, in another thread.
     pub fn remove(&self, keys: &[Key]) {
         let mut memory = self.memory();
@@ -241,13 +268,16 @@ impl Store {
         }
     }
 
-    /// Forgets every translation, in memory and on disk, including those of
-    /// other providers and models, whether or not `disk_cache` is enabled.
+    /// Clears both memories and the disk cache, including translations from
+    /// other providers and models, regardless of the `disk_cache` setting.
     /// The disk is emptied later, in another thread.
     pub fn clear(&self) {
-        let mut memory = self.memory();
-        memory.changes += 1;
-        memory.clear();
+        // Both stay locked until the disk is told, as for one memory.
+        let mut memories = [&self.shared.documents, &self.shared.descriptions].map(lock);
+        for memory in &mut memories {
+            memory.changes += 1;
+            memory.clear();
+        }
         if let Some(disk) = &self.shared.disk {
             disk.send(Operation::Clear);
         }
@@ -260,7 +290,7 @@ impl Store {
         self.memory().changes
     }
 
-    /// Whether memory keeps no translation.
+    /// Whether this memory keeps no translation.
     pub fn is_empty(&self) -> bool {
         self.memory().entries.is_empty()
     }
@@ -282,6 +312,10 @@ impl Store {
     pub(crate) fn reads(&self) -> u64 {
         self.memory().reads
     }
+}
+
+fn lock(memory: &Mutex<Memory>) -> MutexGuard<'_, Memory> {
+    memory.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The translations in memory, the least recently used dropped first beyond

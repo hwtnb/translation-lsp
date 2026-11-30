@@ -79,7 +79,7 @@ Without a usable key the server still starts, and a translation request returns 
 
 DeepL counts the characters of the text it translates against the plan of the account that owns the key: a monthly allowance with DeepL API Free, and a charge with the paid plans. The plans and prices are on DeepL's pricing page. Translations opened in a tab are sent and counted like any other.
 
-Automatic comment Hover and Markdown selection translation send requests without a confirmation, as described under [Usage](../usage.md).
+Comment Hover, symbol Hover in VS Code, and automatic Markdown selection send requests without a confirmation, as described under [Usage](../usage.md).
 
 The `DeepL API key…` menu saves, replaces, and removes the key. It has no usage command; usage is shown on the [API Usage page](https://www.deepl.com/your-account/usage) of your DeepL account.
 
@@ -95,7 +95,7 @@ The text submitted for translation is described under [What is sent](../usage.md
 
 Each request goes to `/v2/translate` at the address of the key, described under [Authentication](#authentication). One request holds at most 96 KiB of segments. A longer text is sent in several requests, one after another, and is shown only when every request has succeeded.
 
-With `source_language` set to `auto`, DeepL reports the language it detected in each segment, which decides whether comment Hover and automatic Markdown selection show anything, as described under [Text already in the target language](../usage.md#text-already-in-the-target-language). DeepL reports Chinese as `ZH`, which names neither script, so it matches only the target language `zh`, not `zh-Hans` or `zh-Hant`.
+With `source_language` set to `auto`, DeepL reports the language it detected in each segment, which decides whether comment Hover, symbol Hover, and automatic Markdown selection show anything, as described under [Text already in the target language](../usage.md#text-already-in-the-target-language). DeepL reports Chinese as `ZH`, which names neither script, so it matches only the target language `zh`, not `zh-Hans` or `zh-Hant`.
 
 With [`document_split`](../configuration.md#document-split) enabled, a translation opened in a tab can be sent in parts, several at once, and each part is sent in segments as described here, in requests of its own.
 

@@ -8,18 +8,23 @@ use std::{
 
 use crossbeam_channel::Receiver;
 use serde_json::json;
-use tokio::time::sleep;
+use tokio::{sync::Barrier, time::sleep};
 use uuid::Uuid;
 
 use super::{menu::DELETE_ALL, *};
 use crate::{
     lsp::{preview::Form, ui::CHOOSE},
-    providers::{Intent, Kind},
+    providers::{
+        Intent, Kind,
+        admission::{Admission, Attempt},
+        error::{RemoteError, RemoteKind, Service},
+    },
     store::Identity,
 };
 
 mod lenses;
 mod stale_commands;
+mod symbol_hover;
 
 const WAIT: Duration = Duration::from_secs(5);
 /// A Rust file with the same comment twice.
@@ -34,22 +39,31 @@ struct Record {
     same_language: bool,
     /// A request for a text that contains this fails, after the others.
     fail: Option<String>,
+    /// A service error returned after the mock receives the request.
+    remote_failure: Option<RemoteKind>,
+    /// Holds concurrent requests until both have reached the mock service.
+    barrier: Option<Arc<Barrier>>,
     /// Added to the time each request takes.
     delay: Duration,
     /// Written after each translation, to tell one request from the next.
     suffix: String,
     /// The provider has no account or key.
     unavailable: bool,
+    /// Automatic requests are paused, as after a usage limit.
+    paused: bool,
     /// The account or key that translations are made with.
     account: u32,
 }
 
 #[derive(Clone, Default)]
-struct Counter(Arc<Mutex<Record>>);
+struct Counter {
+    record: Arc<Mutex<Record>>,
+    admission: Admission<u32>,
+}
 
 impl Counter {
     fn record(&self) -> MutexGuard<'_, Record> {
-        self.0.lock().unwrap()
+        self.record.lock().unwrap()
     }
 
     fn sent(&self) -> Vec<String> {
@@ -57,12 +71,28 @@ impl Counter {
     }
 
     async fn answer(&self, text: &str) -> Result<String, ProviderError> {
-        let delay = {
+        let (delay, barrier) = {
             let mut record = self.record();
             record.sent.push(text.to_owned());
-            record.delay
+            (record.delay, record.barrier.clone())
         };
+        if let Some(barrier) = barrier {
+            barrier.wait().await;
+        }
         sleep(delay).await;
+        if let Some(kind) = self.record().remote_failure {
+            return Err(RemoteError {
+                service: Service::DeepL,
+                kind,
+                status: 429,
+                detail: "Synthetic limit".into(),
+                code: None,
+                param: None,
+                request_id: None,
+                advice: None,
+            }
+            .into());
+        }
         let fails = self
             .record()
             .fail
@@ -90,6 +120,22 @@ impl TranslationProvider for Counter {
         Identity::new("counter")
     }
 
+    fn admit(&self, context: &u32, intent: Intent) -> Result<u64, ProviderError> {
+        if self.record().paused && intent == Intent::Automatic {
+            return Err(ProviderError::failed("Synthetic pause"));
+        }
+        self.admission.admit(context, intent)
+    }
+
+    fn check_admission(&self, context: &u32, generation: u64) -> Result<(), ProviderError> {
+        if self.record().paused {
+            let mut error = ProviderError::failed("Synthetic stop after admission");
+            error.suppress_notification();
+            return Err(error.refused_before_send());
+        }
+        self.admission.check(context, generation)
+    }
+
     async fn translate(
         &self,
         intent: Intent,
@@ -98,7 +144,18 @@ impl TranslationProvider for Counter {
         _target_language: &str,
         context: u32,
     ) -> Result<Translated<u32>, ProviderError> {
-        let text = self.answer(text).await?;
+        let text = self
+            .admission
+            .send(
+                &context,
+                intent,
+                || Ok(()),
+                async || Attempt {
+                    result: self.answer(text).await,
+                    retry_after: None,
+                },
+            )
+            .await?;
         if intent == Intent::Automatic && self.record().same_language {
             return Ok(Translated {
                 text: String::new(),

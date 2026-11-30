@@ -80,7 +80,7 @@ A tool set up to ask for no key, as Ollama is by default, needs none. For a serv
 
 Requests go to `base_url` only. The server does not count usage.
 
-Automatic comment Hover and Markdown selection translation send requests without a confirmation, as described under [Usage](../usage.md).
+Comment Hover, symbol Hover in VS Code, and automatic Markdown selection send requests without a confirmation, as described under [Usage](../usage.md).
 
 A model on your computer may take longer than the default deadlines. Raise `hover_timeout_ms`, `selection_timeout_ms`, or `document_timeout_ms` when translations time out; see [Timing](../configuration.md#timing).
 
@@ -99,7 +99,7 @@ With [`document_split`](../configuration.md#document-split) enabled, a translati
 
 ### Text already in the target language
 
-The model names no language. For comment Hover and automatic Markdown selection with `source_language` set to `auto`, the server shows nothing when the reply is the text sent, apart from whitespace at its start and end. The model may also return such text slightly rewritten; the server then shows the reply as a translation. See [Text already in the target language](../usage.md#text-already-in-the-target-language).
+The model names no language. For comment Hover, symbol Hover, and automatic Markdown selection with `source_language` set to `auto`, the server shows nothing when the reply is the text sent, apart from whitespace at its start and end. The model may also return such text slightly rewritten; the server then shows the reply as a translation. See [Text already in the target language](../usage.md#text-already-in-the-target-language).
 
 ### Long texts
 

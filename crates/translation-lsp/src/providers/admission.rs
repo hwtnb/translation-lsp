@@ -101,7 +101,7 @@ impl<K: Clone + PartialEq> Admission<K> {
     pub fn admit(&self, key: &K, intent: Intent) -> Result<u64, Error> {
         let state = self.state.lock().unwrap();
         if intent == Intent::Automatic {
-            state.allowed(key)?;
+            state.allowed(key).map_err(Error::refused_before_send)?;
         }
         Ok(state.generation)
     }
@@ -114,7 +114,7 @@ impl<K: Clone + PartialEq> Admission<K> {
         {
             let mut error = error.clone();
             error.suppress_notification();
-            return Err(error);
+            return Err(error.refused_before_send());
         }
         Ok(())
     }

@@ -60,15 +60,14 @@ fn protected_link(link_type: LinkType) -> bool {
     )
 }
 
+pub(super) const OPTIONS: Options = Options::ENABLE_TABLES
+    .union(Options::ENABLE_STRIKETHROUGH)
+    .union(Options::ENABLE_TASKLISTS)
+    .union(Options::ENABLE_FOOTNOTES)
+    .union(Options::ENABLE_GFM);
+
 pub(super) fn parser(source: &str) -> Parser<'_> {
-    Parser::new_ext(
-        source,
-        Options::ENABLE_TABLES
-            | Options::ENABLE_STRIKETHROUGH
-            | Options::ENABLE_TASKLISTS
-            | Options::ENABLE_FOOTNOTES
-            | Options::ENABLE_GFM,
-    )
+    Parser::new_ext(source, OPTIONS)
 }
 
 pub(super) fn parsing_source(source: &str) -> Cow<'_, str> {

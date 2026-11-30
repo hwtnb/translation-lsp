@@ -12,13 +12,11 @@
 //! also breaks `www.` and e-mail addresses for a client that reads Markdown
 //! with marked, as VS Code does, which makes links of them too.
 
-use std::{
-    collections::{HashMap, HashSet},
-    iter::from_fn,
-    ops::Range,
-};
+use std::{collections::HashSet, iter::from_fn, ops::Range};
 
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
+
+use crate::text::urls::{MAX_URL, is_web_page, scheme_starts, written_url_ranges};
 
 /// The options of Zed's Markdown parser: `PARSE_OPTIONS` in its
 /// `crates/markdown/src/parser.rs`.
@@ -51,9 +49,6 @@ const KEPT_OPTIONS: Options = Options::ENABLE_TABLES.union(Options::ENABLE_STRIK
 /// A word joiner, put after the `:` of a URL so that Zed makes no link of it.
 const LINK_BREAK: char = '\u{2060}';
 
-/// The longest URL, in bytes, that can be a link.
-const MAX_URL: usize = 2048;
-
 /// How many characters of punctuation after a URL of the translation the
 /// matching tries to leave out of it.
 const MAX_TRAILING: usize = 64;
@@ -66,8 +61,16 @@ pub(crate) struct Urls {
     written: HashSet<String>,
     /// The destinations of the links and images of a Markdown text.
     destinations: HashSet<String>,
-    /// Whether a link to a `#section` with `$(` may stay.
-    icon_names: bool,
+    sections: SectionLinks,
+}
+
+/// Which page fragments can be opened from the translated Markdown.
+#[derive(Clone, Copy, Default)]
+enum SectionLinks {
+    All,
+    #[default]
+    WithoutIconNames,
+    None,
 }
 
 impl Urls {
@@ -76,7 +79,7 @@ impl Urls {
         Self {
             written: written_urls(original),
             destinations: HashSet::new(),
-            icon_names: true,
+            sections: SectionLinks::All,
         }
     }
 
@@ -93,8 +96,18 @@ impl Urls {
         Self {
             written: written_urls(original),
             destinations,
-            icon_names: true,
+            sections: SectionLinks::All,
         }
+    }
+
+    /// The URLs of a symbol description. Plain-text paths and other schemes
+    /// in the description cannot authorize links in its translation.
+    pub fn of_description(original: &str) -> Self {
+        let mut urls = Self::of_markdown(original);
+        urls.sections = SectionLinks::None;
+        urls.written.retain(|url| is_web_page(url));
+        urls.destinations.retain(|url| is_web_page(url));
+        urls
     }
 
     /// These URLs without those that have `$(`, which no link to a
@@ -109,7 +122,10 @@ impl Urls {
         Self {
             written: kept(&self.written),
             destinations: kept(&self.destinations),
-            icon_names: false,
+            sections: match self.sections {
+                SectionLinks::None => SectionLinks::None,
+                _ => SectionLinks::WithoutIconNames,
+            },
         }
     }
 
@@ -118,7 +134,13 @@ impl Urls {
     }
 
     fn destination(&self, url: &str) -> bool {
-        self.written.contains(url) || self.destinations.contains(url)
+        let section = url.starts_with('#')
+            && match self.sections {
+                SectionLinks::All => true,
+                SectionLinks::WithoutIconNames => !url.contains("$("),
+                SectionLinks::None => false,
+            };
+        section || self.written.contains(url) || self.destinations.contains(url)
     }
 }
 
@@ -330,8 +352,7 @@ fn stays(link_type: LinkType, destination: &str, urls: &Urls, bare: bool) -> boo
     if bare {
         matches!(link_type, LinkType::Inline | LinkType::Autolink) && urls.written(destination)
     } else {
-        (destination.starts_with('#') && (urls.icon_names || !destination.contains("$(")))
-            || urls.destination(destination)
+        urls.destination(destination)
     }
 }
 
@@ -690,90 +711,12 @@ fn link_end(
         .find(|&end| urls.written(&text[start..end]))
 }
 
-/// The start of the scheme of each `://` of `text` that can start a URL, by
-/// its `:`. A `://` without a scheme of 2 to 32 characters is left out, and
-/// so is every `://` of a stretch of ASCII without whitespace that has more
-/// than one, which keeps the matching linear.
-fn scheme_starts(text: &str) -> HashMap<usize, usize> {
-    let bytes = text.as_bytes();
-    let colons: Vec<usize> = text.match_indices("://").map(|(colon, _)| colon).collect();
-    let mut starts = HashMap::new();
-    let mut index = 0;
-    while let Some(&colon) = colons.get(index) {
-        let end = colon
-            + bytes[colon..]
-                .iter()
-                .take_while(|b| b.is_ascii_graphic())
-                .count();
-        let shared = colons[index + 1..]
-            .iter()
-            .take_while(|&&next| next < end)
-            .count();
-        if shared == 0 {
-            let start = bytes[..colon]
-                .iter()
-                .rposition(|b| !is_scheme_byte(*b))
-                .map_or(0, |before| before + 1);
-            if (2..=32).contains(&(colon - start)) && bytes[start].is_ascii_alphabetic() {
-                starts.insert(colon, start);
-            }
-        }
-        index += shared + 1;
-    }
-    starts
-}
-
-fn is_scheme_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.')
-}
-
 /// The URLs written in `text`, each without the punctuation of the sentence
 /// after it: `(see https://example.com/docs).` writes `https://example.com/docs`.
 fn written_urls(text: &str) -> HashSet<String> {
-    let bytes = text.as_bytes();
-    scheme_starts(text)
-        .into_iter()
-        .filter_map(|(colon, start)| {
-            let end = colon
-                + 3
-                + bytes[colon + 3..]
-                    .iter()
-                    .take(MAX_URL)
-                    .take_while(|b| is_url_byte(**b))
-                    .count();
-            let url = without_sentence_punctuation(&text[start..end]);
-            (url.len() > colon - start + 3 && url.len() <= MAX_URL).then(|| url.to_owned())
-        })
+    written_url_ranges(text)
+        .map(|(start, end)| text[start..end].to_owned())
         .collect()
-}
-
-/// Whether a URL can have `byte` as written, without percent-encoding.
-fn is_url_byte(byte: u8) -> bool {
-    byte.is_ascii_graphic()
-        && !matches!(
-            byte,
-            b'<' | b'>' | b'"' | b'`' | b'\\' | b'^' | b'{' | b'}' | b'|' | b'[' | b']'
-        )
-}
-
-/// `url` without the punctuation at its end that ends a sentence or a
-/// parenthesis around it. A `)` stays when it closes a `(` of the URL.
-fn without_sentence_punctuation(url: &str) -> &str {
-    let bytes = url.as_bytes();
-    let opening = bytes.iter().filter(|b| **b == b'(').count();
-    let mut closing = bytes.iter().filter(|b| **b == b')').count();
-    let mut end = bytes.len();
-    while let Some(&last) = bytes[..end].last() {
-        match last {
-            b'.' | b',' | b':' | b';' | b'!' | b'?' | b'\'' | b'*' | b'_' | b'~' => end -= 1,
-            b')' if closing > opening => {
-                closing -= 1;
-                end -= 1;
-            }
-            _ => break,
-        }
-    }
-    &url[..end]
 }
 
 /// `text` with its text escaped, the URLs of `links` made links, and its

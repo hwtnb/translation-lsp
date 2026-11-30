@@ -5537,7 +5537,7 @@ fn a_client_that_names_open_settings_opens_its_own_settings_and_reads_no_zed() {
     choose_by_id(
         &mut client,
         &menu,
-        "Automatic translation: On (comment Hover and automatic selection translation)",
+        "Automatic translation: On (comment Hover, symbol Hover, and automatic selection translation)",
         ["Turn off automatic translation", "Open settings"],
         "1",
     );
@@ -5613,8 +5613,7 @@ fn without_a_provider_a_named_client_is_shown_its_own_settings() {
 
 #[test]
 fn a_client_that_names_choose_gets_menus_and_confirmations_that_act_by_id() {
-    const ON: &str =
-        "Automatic translation: On (comment Hover and automatic selection translation)";
+    const ON: &str = "Automatic translation: On (comment Hover, symbol Hover, and automatic selection translation)";
     const OFF: &str = "Automatic translation: Off until the language server restarts";
     const QUESTION: &str = "Delete all cached translations? Comments and selections are translated again when you ask for them.";
     let uri = "file:///named-choose.rs";
@@ -5856,4 +5855,668 @@ fn icon_names_of_a_translation_show_as_written_only_where_the_client_draws_icons
     );
     assert_eq!(lens_titles(&lenses(&mut client, uri))[0], first_line);
     client.finish(true);
+}
+
+const SYMBOL_DOCUMENT: &str = sample!("symbol-hover.ts");
+/// What VS Code shows for `retryLimit` of `symbol-hover.ts`: its signature
+/// and its description, whose link to a name runs a command.
+const SIGNATURE: &str = "\n```typescript\nfunction retryLimit(failures: number): number\n```\n";
+const DESCRIPTION: &str = "Returns how often a **request** is sent again.\n\nSee [the guide](https://example.com/retry), or use [withoutDescription](command:_typescript.openJsDocLink?%5B%7B%22file%22%3A%22%2Fhome%2Fme%2Fproject%2Fa.ts%22%7D%5D) instead.\n\n*@param* `failures` — The failures so far.  \n\n*@example*  \n```ts\nretryLimit(2); // 3\n```";
+const DESCRIPTION_JA: &str = "**要求** を送り直す回数を返す。\n\n[ガイド](https://example.com/retry)を参照するか、代わりに withoutDescription を使う。\n\n*@param* `failures` — これまでの失敗の回数。\n\n*@example*\n\n```ts\nretryLimit(2); // 3\n```";
+const WAITING: &str = "A request that waits to be sent.";
+const WAITING_JA: &str = "送られるのを待つ要求。";
+const ADDRESS: &str = "The address that the request is sent to.";
+const ADDRESS_JA: &str = "要求を送る先のアドレス。";
+const SYMBOL_URI: &str = "file:///symbol-hover.ts";
+/// The name of `retryLimit` in its call, and where nothing is named.
+const NAME: (u32, u32) = (2, 16);
+const OTHER_NAME: (u32, u32) = (2, 18);
+
+/// The place that symbol Hover asks about.
+fn symbol_place(version: i32, (line, character): (u32, u32)) -> Value {
+    json!({
+        "textDocument": {"uri": SYMBOL_URI, "version": version},
+        "position": {"line": line, "character": character}
+    })
+}
+
+fn symbol_request(version: i32, place: (u32, u32), contents: &[&str]) -> Value {
+    let mut params = symbol_place(version, place);
+    params["contents"] = json!(contents);
+    params
+}
+
+/// A client of VS Code with `symbol-hover.ts` open, whose server tells each
+/// request that it sends.
+fn symbol_client(args: &[&str], mut options: Value) -> Client {
+    options["provider"] = json!({"name": "mock"});
+    let args: Vec<_> = ["--mock-log-requests"]
+        .iter()
+        .chain(args)
+        .copied()
+        .collect();
+    let mut client = named_client(&args, every_name(), false, options);
+    client.open(SYMBOL_URI, "typescript", SYMBOL_DOCUMENT, 1);
+    client
+}
+
+impl Client {
+    /// Asks for the translation of `contents` at `place`, without waiting.
+    fn request_symbol(&mut self, place: (u32, u32), contents: &[&str]) -> RequestId {
+        self.request(
+            "translation-lsp/translateHover",
+            symbol_request(1, place, contents),
+        )
+    }
+
+    fn symbol(&mut self, place: (u32, u32), contents: &[&str]) -> Value {
+        let id = self.request_symbol(place, contents);
+        self.receive(id, TIMEOUT).unwrap()
+    }
+
+    fn proceeds(&mut self, version: i32, place: (u32, u32)) -> bool {
+        let prepared = self
+            .call("translation-lsp/prepareHover", symbol_place(version, place))
+            .unwrap();
+        assert_eq!(prepared.as_object().unwrap().len(), 1);
+        prepared["proceed"].as_bool().unwrap()
+    }
+
+    /// Waits until the server has taken what was sent before.
+    fn settle(&mut self) {
+        self.call(
+            "textDocument/codeLens",
+            json!({"textDocument": {"uri": "file:///none"}}),
+        )
+        .unwrap();
+    }
+
+    /// Ends the server, and gives how many texts it sent.
+    fn finish_counting(mut self) -> usize {
+        let stderr = self.finish(false);
+        let lines: Vec<_> = stderr.lines().collect();
+        assert!(
+            lines
+                .iter()
+                .all(|line| *line == "translation-lsp: mock request"),
+            "{stderr}"
+        );
+        lines.len()
+    }
+}
+
+/// The Hover of `translations`, as VS Code shows it.
+fn symbol_hover(translations: &[&str]) -> Value {
+    json!({
+        "contents": {
+            "kind": "markdown",
+            "value": format!(
+                "$(globe) Translation LSP\n\nMock translation (fixed sample)\n\n---\n\n{}",
+                translations.join("\n\n")
+            )
+        }
+    })
+}
+
+#[test]
+fn the_server_tells_that_it_translates_hovers_and_tells_zed_nothing_else_new() {
+    for names in [json!({}), every_name()] {
+        let mut client = Client::spawn(&[], false, false);
+        client.named = names.clone();
+        let initialized = client
+            .call(
+                "initialize",
+                json!({
+                    "initializationOptions": {
+                        "provider": {"name": "mock"},
+                        "features": {"symbol_hover": false}
+                    },
+                    "capabilities": {"experimental": {"translationLsp": names}}
+                }),
+            )
+            .unwrap();
+        client.notify("initialized", json!({}));
+        let capabilities = initialized["capabilities"].as_object().unwrap();
+        assert_eq!(
+            capabilities["experimental"],
+            json!({"translationLsp": {"translateHover": true}})
+        );
+        let mut keys: Vec<_> = capabilities.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            [
+                "codeActionProvider",
+                "codeLensProvider",
+                "executeCommandProvider",
+                "experimental",
+                "hoverProvider",
+                "positionEncoding",
+                "textDocumentSync"
+            ]
+        );
+        client.finish(true);
+    }
+}
+
+#[test]
+fn a_description_is_sent_once_and_shown_as_markdown_without_a_range() {
+    let mut client = symbol_client(&[], json!({}));
+    assert!(client.proceeds(1, NAME));
+    let shown = client.symbol(NAME, &[SIGNATURE, DESCRIPTION, ""]);
+    assert_eq!(shown, symbol_hover(&[DESCRIPTION_JA]));
+    // The name elsewhere, and the same name again, are answered without a
+    // request.
+    for place in [OTHER_NAME, NAME] {
+        assert_eq!(client.symbol(place, &[DESCRIPTION]), shown);
+    }
+    // A content without text is not sent.
+    assert!(client.symbol(NAME, &[SIGNATURE, ""]).is_null());
+    assert!(client.symbol(NAME, &[]).is_null());
+    assert_eq!(client.finish_counting(), 1);
+}
+
+#[test]
+fn symbol_hover_settings_choose_the_header_and_the_format() {
+    let options = json!({"hover": {"header": false, "format": "text"}});
+    let mut client = symbol_client(&[], options);
+    let shown = client.symbol(NAME, &[WAITING]);
+    let text = shown["contents"]["value"].as_str().unwrap();
+    assert!(text.starts_with("```"), "{text}");
+    assert!(text.contains(WAITING_JA), "{text}");
+    assert_eq!(client.finish_counting(), 1);
+}
+
+#[test]
+fn a_description_in_progress_is_joined_from_another_place() {
+    let mut client = symbol_client(&["--mock-delay-ms", "300"], json!({}));
+    let first = client.request_symbol(NAME, &[DESCRIPTION]);
+    let second = client.request_symbol(OTHER_NAME, &[SIGNATURE, DESCRIPTION]);
+    // Either answers alone.
+    client.notify("$/cancelRequest", json!({"id": first}));
+    assert!(client.receive(first, TIMEOUT).unwrap().is_null());
+    assert_eq!(
+        client.receive(second, TIMEOUT).unwrap(),
+        symbol_hover(&[DESCRIPTION_JA])
+    );
+    assert_eq!(client.finish_counting(), 1);
+}
+
+#[test]
+fn contents_are_translated_alone_and_shown_in_the_order_they_came() {
+    let mut client = symbol_client(&[], json!({}));
+    assert_eq!(
+        client.symbol(NAME, &[WAITING, ADDRESS]),
+        symbol_hover(&[WAITING_JA, ADDRESS_JA])
+    );
+    // In another order, nothing is sent.
+    assert_eq!(
+        client.symbol(NAME, &[ADDRESS, SIGNATURE, WAITING]),
+        symbol_hover(&[ADDRESS_JA, WAITING_JA])
+    );
+    assert_eq!(client.finish_counting(), 2);
+}
+
+#[test]
+fn a_content_that_failed_shows_nothing_and_is_not_sent_again_at_once() {
+    let mut client = symbol_client(&[], json!({}));
+    let unknown = "A text that the mock provider fails on.";
+    for _ in 0..3 {
+        assert!(client.symbol(NAME, &[WAITING, unknown]).is_null());
+    }
+    // The failure shows nowhere, and the content that succeeded is kept.
+    assert!(client.notifications.is_empty());
+    assert_eq!(client.symbol(NAME, &[WAITING]), symbol_hover(&[WAITING_JA]));
+    assert_eq!(client.finish_counting(), 2);
+}
+
+#[test]
+fn contents_in_the_target_language_show_nothing() {
+    let mut client = symbol_client(&["--mock-same-language"], json!({}));
+    for _ in 0..2 {
+        assert!(client.symbol(NAME, &[WAITING, ADDRESS]).is_null());
+    }
+    assert_eq!(client.finish_counting(), 2);
+}
+
+#[test]
+fn a_canceled_request_ends_only_what_was_not_sent() {
+    let options = json!({"translation_limits": {"work": {"concurrent": 1}}});
+    let mut client = symbol_client(&["--mock-delay-ms", "300"], options);
+    let sent = client.request_symbol(NAME, &[WAITING]);
+    let queued = client.request_symbol(NAME, &[ADDRESS]);
+    for id in [queued, sent] {
+        client.notify("$/cancelRequest", json!({"id": id}));
+        assert!(client.receive(id, TIMEOUT).unwrap().is_null());
+    }
+    // What was sent goes on, and is kept.
+    for _ in 0..2 {
+        assert_eq!(client.symbol(NAME, &[WAITING]), symbol_hover(&[WAITING_JA]));
+    }
+    assert_eq!(client.finish_counting(), 1);
+}
+
+#[test]
+fn an_edit_refuses_who_waits_and_keeps_what_was_sent() {
+    let mut client = symbol_client(&["--mock-delay-ms", "300"], json!({}));
+    let waiting = client.request_symbol(NAME, &[WAITING]);
+    let text = format!("// New.\n{SYMBOL_DOCUMENT}");
+    client.change(SYMBOL_URI, 2, json!([{"text": text}]));
+    assert!(client.receive(waiting, TIMEOUT).unwrap().is_null());
+    assert!(
+        client.symbol(NAME, &[WAITING]).is_null(),
+        "An older version"
+    );
+    let shown = client
+        .call(
+            "translation-lsp/translateHover",
+            symbol_request(2, (3, 16), &[WAITING]),
+        )
+        .unwrap();
+    assert_eq!(shown, symbol_hover(&[WAITING_JA]));
+    let closed = client.request(
+        "translation-lsp/translateHover",
+        symbol_request(2, (3, 16), &[ADDRESS]),
+    );
+    client.close(SYMBOL_URI);
+    assert!(client.receive(closed, TIMEOUT).unwrap().is_null());
+    assert!(!client.proceeds(2, NAME));
+    client.open(SYMBOL_URI, "typescript", SYMBOL_DOCUMENT, 1);
+    assert_eq!(client.symbol(NAME, &[ADDRESS]), symbol_hover(&[ADDRESS_JA]));
+    assert_eq!(client.finish_counting(), 2);
+}
+
+/// Who waits is answered at the edit, long before the translation ends.
+#[test]
+fn an_edit_or_a_close_answers_who_waits_at_once() {
+    let mut client = symbol_client(&["--mock-delay-ms", "20000"], json!({}));
+    let waiting = client.request_symbol(NAME, &[WAITING]);
+    let text = format!("{SYMBOL_DOCUMENT}\n");
+    client.change(SYMBOL_URI, 2, json!([{"text": text}]));
+    assert!(client.receive(waiting, TIMEOUT).unwrap().is_null());
+    let waiting = client.request(
+        "translation-lsp/translateHover",
+        symbol_request(2, NAME, &[WAITING]),
+    );
+    client.close(SYMBOL_URI);
+    assert!(client.receive(waiting, TIMEOUT).unwrap().is_null());
+    // The second joined what the first sent, which went on.
+    assert_eq!(client.finish_counting(), 1);
+}
+
+#[test]
+fn a_hover_past_its_deadline_shows_nothing_and_its_text_pauses() {
+    let args = ["--mock-delay-ms", "5000", "--mock-timeout-ms", "200"];
+    let mut client = symbol_client(&args, json!({}));
+    for _ in 0..3 {
+        assert!(client.symbol(NAME, &[WAITING]).is_null());
+    }
+    assert_eq!(client.finish_counting(), 1);
+}
+
+/// Asserts that neither request lets a Hover at the place go on.
+fn assert_refused(client: &mut Client, uri: &str, version: i32, place: (u32, u32)) {
+    let mut params = symbol_request(version, place, &[WAITING]);
+    params["textDocument"]["uri"] = json!(uri);
+    let prepared = client
+        .call("translation-lsp/prepareHover", params.clone())
+        .unwrap();
+    assert_eq!(prepared, json!({"proceed": false}));
+    let translated = client
+        .call("translation-lsp/translateHover", params)
+        .unwrap();
+    assert!(translated.is_null(), "{translated}");
+}
+
+#[test]
+fn hovers_that_may_not_be_translated_are_told_so_and_show_nothing() {
+    for features in [
+        json!({"symbol_hover": false}),
+        json!({"languages": {"typescript": {"symbol_hover": false}}}),
+        json!({"symbol_hover": false, "languages": {"rust": {"symbol_hover": true}}}),
+    ] {
+        let mut client = symbol_client(&[], json!({"features": features}));
+        assert_refused(&mut client, SYMBOL_URI, 1, NAME);
+        assert_eq!(client.finish_counting(), 0);
+    }
+    for features in [
+        json!({"comment_hover": false}),
+        json!({"symbol_hover": false, "languages": {"typescript": {"symbol_hover": true}}}),
+    ] {
+        let mut client = symbol_client(&[], json!({"features": features}));
+        assert!(client.proceeds(1, NAME));
+        // A comment is up to comment Hover, whether or not that is on.
+        assert_refused(&mut client, SYMBOL_URI, 1, (0, 5));
+        assert_refused(&mut client, SYMBOL_URI, 1, (7, 12));
+        assert_eq!(client.finish_counting(), 0);
+    }
+
+    let mut client = symbol_client(&[], json!({}));
+    assert_refused(&mut client, SYMBOL_URI, 2, NAME);
+    assert_refused(&mut client, SYMBOL_URI, 0, NAME);
+    assert_refused(&mut client, SYMBOL_URI, 1, (1000, 0));
+    assert_refused(&mut client, "file:///unknown.ts", 1, NAME);
+    for (uri, language) in [
+        ("file:///symbol.md", "markdown"),
+        ("file:///symbol.txt", "plaintext"),
+        ("file:///symbol.other", "unregistered"),
+    ] {
+        client.open(uri, language, SYMBOL_DOCUMENT, 1);
+        assert_refused(&mut client, uri, 1, NAME);
+    }
+    for automatic in ["off", "on"] {
+        let command = format!("translation-lsp.turn-{automatic}-automatic-translation");
+        client
+            .call("workspace/executeCommand", json!({"command": command}))
+            .unwrap();
+        if automatic == "off" {
+            assert_refused(&mut client, SYMBOL_URI, 1, NAME);
+        }
+    }
+    assert!(client.proceeds(1, NAME));
+    assert_eq!(client.finish_counting(), 0);
+
+    let mut client = named_client(&[], every_name(), false, json!({}));
+    let prompt = client.prompt();
+    client.send(Response::new_ok(prompt.id, Value::Null).into());
+    client.open(SYMBOL_URI, "typescript", SYMBOL_DOCUMENT, 1);
+    assert_refused(&mut client, SYMBOL_URI, 1, NAME);
+    client.finish(true);
+}
+
+#[test]
+fn only_requests_of_another_shape_are_errors() {
+    let mut client = symbol_client(&[], json!({}));
+    for (method, params) in [
+        ("translation-lsp/prepareHover", Value::Null),
+        (
+            "translation-lsp/prepareHover",
+            json!({"position": {"line": 0, "character": 0}}),
+        ),
+        ("translation-lsp/translateHover", symbol_place(1, NAME)),
+        (
+            "translation-lsp/translateHover",
+            json!({
+                "textDocument": {"uri": SYMBOL_URI, "version": 1},
+                "position": {"line": 2, "character": 16},
+                "contents": "secret contents"
+            }),
+        ),
+    ] {
+        let error = client.call(method, params).unwrap_err();
+        assert_eq!(error.code, ErrorCode::InvalidParams as i32);
+        assert_eq!(error.message, "Invalid request parameters");
+    }
+    // More than one Hover translates.
+    let long = format!("{WAITING} {}", "a".repeat(256 * 1024));
+    assert!(client.symbol(NAME, &[&long]).is_null());
+    assert!(client.symbol(NAME, &[WAITING; 17]).is_null());
+    let over_input = "word ".repeat(4 * 1024);
+    assert!(client.symbol(NAME, &[WAITING, &over_input]).is_null());
+    assert_eq!(client.finish_counting(), 0);
+}
+
+#[test]
+fn symbol_hovers_leave_a_place_to_comment_hover() {
+    let options = json!({"translation_limits": {"work": {"concurrent": 1}}});
+    let mut client = symbol_client(&["--mock-delay-ms", "300"], options);
+    let first = client.request_symbol(NAME, &[WAITING]);
+    let second = client.request_symbol(NAME, &[ADDRESS]);
+    let third = client.request_symbol(NAME, &[DESCRIPTION]);
+    let comment = client.hover(SYMBOL_URI, json!({"line": 0, "character": 5}));
+    assert_eq!(
+        comment["range"],
+        range_for(SYMBOL_DOCUMENT, COMMENT.replace("\n    ", "\n").as_str())
+    );
+    for (id, shown) in [
+        (first, WAITING_JA),
+        (second, ADDRESS_JA),
+        (third, DESCRIPTION_JA),
+    ] {
+        assert_eq!(client.receive(id, TIMEOUT).unwrap(), symbol_hover(&[shown]));
+    }
+    assert_eq!(client.finish_counting(), 4);
+}
+
+#[test]
+fn a_hover_with_more_contents_than_places_shows_them_on_the_first_request() {
+    for options in [
+        json!({}),
+        json!({"translation_limits": {"work": {"automatic": 2}, "cache": {"entries": 1}}}),
+    ] {
+        let mut client = symbol_client(&[], options);
+        let contents = [WAITING, ADDRESS, DESCRIPTION];
+        assert_eq!(
+            client.symbol(NAME, &contents),
+            symbol_hover(&[WAITING_JA, ADDRESS_JA, DESCRIPTION_JA])
+        );
+        assert_eq!(client.finish_counting(), 3);
+    }
+}
+
+#[test]
+fn a_comment_can_start_while_a_symbol_waits_for_its_remaining_passages() {
+    let options = json!({"translation_limits": {"work": {"automatic": 2, "concurrent": 2}}});
+    let mut client = symbol_client(&["--mock-delay-ms", "300"], options);
+    let symbol = client.request_symbol(NAME, &[WAITING, ADDRESS, DESCRIPTION]);
+    let comment = client.hover(SYMBOL_URI, json!({"line": 0, "character": 5}));
+    assert!(comment.get("range").is_some());
+    assert!(!client.replies.contains_key(&symbol));
+    let shown = client.receive(symbol, TIMEOUT).unwrap();
+    assert_eq!(
+        shown,
+        symbol_hover(&[WAITING_JA, ADDRESS_JA, DESCRIPTION_JA])
+    );
+    assert_eq!(client.finish_counting(), 4);
+}
+
+#[test]
+fn a_failure_of_the_first_of_three_symbol_passages_sends_nothing_else() {
+    let options = json!({"translation_limits": {"work": {"concurrent": 1, "automatic": 2}}});
+    let mut client = symbol_client(&[], options);
+    assert!(
+        client
+            .symbol(NAME, &["Unknown description.", WAITING, ADDRESS])
+            .is_null()
+    );
+    assert_eq!(client.finish_counting(), 1);
+}
+
+#[test]
+fn symbol_hover_work_shows_nowhere_and_ends_with_every_other() {
+    let args = ["--mock-log-requests", "--mock-delay-ms", "20000"];
+    let mut client = Client::with_activity(&args, true, true);
+    client.open(SYMBOL_URI, "typescript", SYMBOL_DOCUMENT, 1);
+    client.settle();
+    client.statuses.clear();
+    let cancel_all = json!({"command": "translation-lsp.cancel-all", "arguments": []});
+    let turn_off = json!({"command": "translation-lsp.turn-off-automatic-translation"});
+    for stop in [cancel_all, turn_off] {
+        let symbol = client.request_symbol(NAME, &[WAITING]);
+        let titles: Vec<_> = lenses(&mut client, SYMBOL_URI)
+            .iter()
+            .map(|lens| lens["command"]["title"].as_str().unwrap().to_owned())
+            .collect();
+        assert!(
+            titles
+                .iter()
+                .all(|title| title == "Translate" || title == "Settings")
+        );
+        let place = json!({"line": NAME.0, "character": NAME.1});
+        let empty = json!({"start": place, "end": place});
+        assert_eq!(client.actions(SYMBOL_URI, empty), json!([]));
+        assert!(client.hover(SYMBOL_URI, place).is_null());
+        assert!(client.creates.is_empty() && client.progress.is_empty());
+        assert!(client.statuses.is_empty(), "{:?}", client.statuses);
+        assert!(!client.replies.contains_key(&symbol));
+
+        let id = client.execute(stop);
+        assert!(client.receive(symbol, TIMEOUT).unwrap().is_null());
+        assert!(client.receive(id, TIMEOUT).unwrap().is_null());
+    }
+    assert_refused(&mut client, SYMBOL_URI, 1, NAME);
+    let stderr = client.finish(false);
+    assert_eq!(stderr, "translation-lsp: mock request\n".repeat(2));
+}
+
+#[test]
+fn a_symbol_hover_in_progress_ends_with_the_server() {
+    let mut client = symbol_client(&["--mock-delay-ms", "20000"], json!({}));
+    let symbol = client.request_symbol(NAME, &[WAITING]);
+    client.settle();
+    assert!(client.call("shutdown", Value::Null).unwrap().is_null());
+    assert!(client.receive(symbol, TIMEOUT).unwrap().is_null());
+    client.finish_exit(false);
+}
+
+#[test]
+fn deleting_every_translation_forgets_descriptions_and_deleting_those_of_a_document_does_not() {
+    let mut client = symbol_client(&[], json!({}));
+    let shown = symbol_hover(&[WAITING_JA]);
+    assert_eq!(client.symbol(NAME, &[WAITING]), shown);
+    client
+        .call(
+            "workspace/executeCommand",
+            json!({
+                "command": "translation-lsp.delete-document-translations",
+                "arguments": [SYMBOL_URI]
+            }),
+        )
+        .unwrap();
+    assert_eq!(client.symbol(NAME, &[WAITING]), shown);
+
+    // The menu offers to delete what only symbol Hover kept, and nothing of
+    // the document.
+    let menu = lenses(&mut client, SYMBOL_URI)
+        .iter()
+        .map(|lens| lens["command"].clone())
+        .find(|command| command["title"] == "Settings")
+        .unwrap();
+    let id = client.execute(menu);
+    let choices = client.choice();
+    assert!(client.receive(id, TIMEOUT).unwrap().is_null());
+    let titles: Vec<_> = choices.params["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|choice| choice["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        titles,
+        [
+            "Turn off automatic translation",
+            "Open settings",
+            "Delete all cached translations"
+        ]
+    );
+    client.send(Response::new_ok(choices.id, json!({"id": "2"})).into());
+    let confirm = client.choice();
+    client.send(Response::new_ok(confirm.id, json!({"id": "0"})).into());
+    assert_eq!(client.symbol(NAME, &[WAITING]), shown);
+    assert_eq!(client.finish_counting(), 2);
+}
+
+#[test]
+fn descriptions_and_comments_do_not_drop_each_other() {
+    let options = json!({"translation_limits": {"cache": {"entries": 1}}});
+    let mut client = symbol_client(&[], options);
+    let comment = json!({"line": 0, "character": 5});
+    let translated = client.hover(SYMBOL_URI, comment.clone());
+    assert!(!translated.is_null());
+    for (text, shown) in [(WAITING, WAITING_JA), (ADDRESS, ADDRESS_JA)] {
+        assert_eq!(client.symbol(NAME, &[text]), symbol_hover(&[shown]));
+    }
+    // After an edit, only what was sent finds the translation of the comment.
+    let text = format!("{SYMBOL_DOCUMENT}\n");
+    client.change(SYMBOL_URI, 2, json!([{"text": text}]));
+    assert_eq!(client.hover(SYMBOL_URI, comment), translated);
+    assert_eq!(client.finish_counting(), 3);
+}
+
+/// With `disk_cache`, a server started again shows a description it
+/// translated before without a request.
+#[cfg(not(windows))]
+#[test]
+fn disk_cache_answers_symbol_hover_after_a_restart_without_a_request() {
+    let home = Home::new();
+    let options = json!({"disk_cache": {"enabled": true}});
+    let mut shown = Vec::new();
+    for count in [1, 0] {
+        let mut client = Client::configured_in(
+            &["--mock-log-requests"],
+            false,
+            false,
+            options.clone(),
+            false,
+            home.clone(),
+        );
+        client.open(SYMBOL_URI, "typescript", SYMBOL_DOCUMENT, 1);
+        shown.push(client.symbol(NAME, &[WAITING]));
+        assert_eq!(client.finish_counting(), count);
+    }
+    assert!(!shown[0].is_null());
+    assert_eq!(shown[0], shown[1]);
+}
+
+/// A request after `shutdown` ends the server with an error that names the
+/// request, without what it holds.
+#[test]
+fn a_hover_after_shutdown_leaves_no_contents_in_the_error() {
+    let mut client = symbol_client(&[], json!({}));
+    assert!(client.call("shutdown", Value::Null).unwrap().is_null());
+    client.request_symbol(NAME, &["Secret contents."]);
+    // The reader of the standard input stops at `exit`.
+    client.notify("exit", Value::Null);
+    assert!(!client.child.wait().unwrap().success());
+    client.reader.take().unwrap().join().unwrap();
+    let stderr = client.stderr.take().unwrap().join().unwrap();
+    assert!(
+        stderr
+            .contains("unexpected message during shutdown: request translation-lsp/translateHover"),
+        "{stderr}"
+    );
+    assert!(
+        !stderr.contains("Secret") && !stderr.contains("symbol-hover.ts"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn a_request_before_initialize_leaves_no_contents_in_the_response() {
+    let mut client = Client::spawn(&[], false, false);
+    let id = client.request_symbol(NAME, &["Synthetic private hover contents."]);
+    let error = client.receive(id.clone(), TIMEOUT).unwrap_err();
+    assert_eq!(error.code, ErrorCode::ServerNotInitialized as i32);
+    assert!(error.message.contains("translation-lsp/translateHover"));
+    assert!(error.message.contains(&id.to_string()));
+    assert!(!error.message.contains("Synthetic private"));
+    assert!(!error.message.contains("symbol-hover.ts"));
+    client
+        .call(
+            "initialize",
+            json!({"capabilities": {}, "initializationOptions": {"provider": {"name": "mock"}}}),
+        )
+        .unwrap();
+    client.notify("initialized", json!({}));
+    client.finish(true);
+}
+
+#[test]
+fn a_request_before_initialized_leaves_no_contents_in_stderr() {
+    let mut client = Client::spawn(&[], false, false);
+    client
+        .call(
+            "initialize",
+            json!({"capabilities": {}, "initializationOptions": {"provider": {"name": "mock"}}}),
+        )
+        .unwrap();
+    let id = client.request_symbol(NAME, &["Synthetic private hover contents."]);
+    client.notify("exit", Value::Null);
+    assert!(!client.child.wait().unwrap().success());
+    client.reader.take().unwrap().join().unwrap();
+    let stderr = client.stderr.take().unwrap().join().unwrap();
+    assert!(stderr.contains("translation-lsp/translateHover"));
+    assert!(stderr.contains(&id.to_string()));
+    assert!(!stderr.contains("Synthetic private"));
+    assert!(!stderr.contains("symbol-hover.ts"));
 }

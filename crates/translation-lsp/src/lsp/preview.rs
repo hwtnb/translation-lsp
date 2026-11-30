@@ -37,8 +37,8 @@ pub(crate) enum Form {
     /// A dictionary entry in Markdown, with the line that a CodeLens shows
     /// for it, cut to fit.
     Entry(String),
-    /// The translation of a Markdown document, which is Markdown, with the
-    /// URLs of its original.
+    /// The translation of a Markdown document, or of what another extension
+    /// shows in Hover, which is Markdown, with the URLs of its original.
     Markdown(Urls),
     /// Any other translation, with the URLs of its original.
     Text(Urls),
@@ -73,6 +73,15 @@ impl<C> Preview<C> {
         if position < self.range.start || position > self.range.end {
             return None;
         }
+        Some(Hover {
+            contents: self.contents(markup),
+            range: Some(self.range),
+        })
+    }
+
+    /// What its Hover shows, for a client that reads Markdown as `markup`
+    /// says.
+    pub fn contents(&self, markup: Markup) -> HoverContents {
         let body = self.body(markup);
         let value = if self.hover.header {
             let header = header(TITLE, self.note, markup.theme_icons);
@@ -80,12 +89,9 @@ impl<C> Preview<C> {
         } else {
             body
         };
-        Some(Hover {
-            contents: HoverContents::Markup(MarkupContent {
-                kind: MarkupKind::Markdown,
-                value,
-            }),
-            range: Some(self.range),
+        HoverContents::Markup(MarkupContent {
+            kind: MarkupKind::Markdown,
+            value,
         })
     }
 

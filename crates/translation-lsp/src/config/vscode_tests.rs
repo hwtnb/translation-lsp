@@ -131,6 +131,7 @@ fn server_settings() -> Vec<(String, Option<Value>)> {
     .collect();
     for (feature, name) in [
         (Feature::CommentHover, "comment_hover"),
+        (Feature::SymbolHover, "symbol_hover"),
         (Feature::AutomaticSelection, "automatic_selection"),
         (Feature::SelectionAction, "selection_action"),
         (Feature::DocumentAction, "document_action"),

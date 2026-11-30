@@ -102,6 +102,8 @@ pub(crate) struct Error {
     #[source]
     cause: Arc<Cause>,
     notification: Notification,
+    /// Admission refused the request before its first attempt.
+    admission_refused: bool,
     recovery: Recovery,
 }
 
@@ -247,6 +249,7 @@ impl From<Cause> for Error {
         Self {
             cause: Arc::new(cause),
             notification: Notification::Show,
+            admission_refused: false,
             recovery: Recovery::None,
         }
     }
@@ -279,6 +282,13 @@ impl Error {
     }
     pub fn retryable(&self) -> bool {
         self.cause.service_reported_temporary()
+    }
+    pub fn refused_before_send(mut self) -> Self {
+        self.admission_refused = true;
+        self
+    }
+    pub fn admission_refused(&self) -> bool {
+        self.admission_refused
     }
     pub fn notification(&self) -> Notification {
         self.notification

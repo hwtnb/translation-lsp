@@ -6,6 +6,7 @@ mod parts;
 mod scheduler;
 mod selection;
 mod stored_lenses;
+mod symbol_hover;
 mod translation;
 mod worker;
 
@@ -17,6 +18,7 @@ use menu::Card;
 use scheduler::{PendingReply, Scheduler, Sharing, Translation, TranslationRequest};
 use selection::Selection;
 use stored_lenses::Lookups;
+use symbol_hover::{Failures, PREPARE_HOVER, TRANSLATE_HOVER};
 #[cfg(test)]
 use worker::run_job;
 use worker::{Administered, Completion, Finished, Job, Task, WorkerEvent, worker};
@@ -42,15 +44,16 @@ use lsp_types::{
     ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind, TextDocumentSyncOptions, Uri,
     WorkDoneProgressCancelParams,
     notification::{
-        DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, Exit, Notification,
+        DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, Exit, Initialized,
+        Notification,
     },
     request::{
-        CodeActionRequest, CodeLensRequest, ExecuteCommand, HoverRequest, Request as LspRequest,
-        Shutdown,
+        CodeActionRequest, CodeLensRequest, ExecuteCommand, HoverRequest, Initialize,
+        Request as LspRequest, Shutdown,
     },
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::sync::watch;
 
 #[cfg(test)]
@@ -113,11 +116,9 @@ const LENS_DOCUMENT_COMMAND: &str = "translation-lsp.open-translation-lens";
 const SETTINGS_COMMAND: &str = "translation-lsp.settings";
 /// The command of the CodeLens that opens the server menu.
 const MENU_COMMAND: &str = "translation-lsp.menu";
-/// Turns comment Hover and automatic selection translation off until the
-/// server stops.
+/// Turns the automatic features off until the server stops.
 const AUTOMATIC_OFF_COMMAND: &str = "translation-lsp.turn-off-automatic-translation";
-/// Turns comment Hover and automatic selection translation back to what the
-/// settings say.
+/// Turns the automatic features back to what the settings say.
 const AUTOMATIC_ON_COMMAND: &str = "translation-lsp.turn-on-automatic-translation";
 /// Opens the settings of the editor: Zed's settings file, or those of an
 /// editor that names `openSettings`. The ID stays as it was, since Zed keeps
@@ -171,6 +172,11 @@ struct Server<P: TranslationProvider> {
     cache: Cache<P::Context>,
     /// The translations kept by what was sent, which outlive the cache.
     store: Store,
+    /// The translations of what other extensions show in Hover, kept as in
+    /// `store`.
+    descriptions: Store,
+    /// The translations of what other extensions show in Hover that failed.
+    failures: Failures<P::Context>,
     /// The lookups of stored translations for the CodeLenses of comments.
     lookups: Lookups<P::Context>,
     problem: Option<ShownProblem<P::Context>>,
@@ -221,7 +227,7 @@ fn serve(
     key_directory: Result<PathBuf, CredentialError>,
     cache_directory: Option<PathBuf>,
 ) -> ServerResult<()> {
-    let (id, params) = connection.initialize_start()?;
+    let (id, params) = wait_for_initialize(connection)?;
     let params: InitializeParams = serde_json::from_value(params)?;
     let settings =
         Settings::from_options(params.initialization_options).inspect_err(|message| {
@@ -246,7 +252,7 @@ fn serve(
         ProviderSettings::GoogleTranslate {} => capabilities::<GoogleProvider>(),
         ProviderSettings::PlamoTranslate { .. } => capabilities::<PlamoProvider>(),
     };
-    connection.initialize_finish(id, serde_json::to_value(initialized)?)?;
+    finish_initialize(connection, id, initialized)?;
 
     match settings.provider.clone() {
         ProviderSettings::Unset => {
@@ -373,6 +379,59 @@ fn serve(
     }
 }
 
+/// Waits for `initialize`. Request parameters never enter startup diagnostics.
+fn wait_for_initialize(connection: &Connection) -> ServerResult<(RequestId, Value)> {
+    loop {
+        match connection.receiver.recv()? {
+            Message::Request(request) if request.method == Initialize::METHOD => {
+                return Ok((request.id, request.params));
+            }
+            Message::Request(Request { id, method, .. }) => {
+                let message = format!("expected initialize request, got request {method} ({id})");
+                connection.sender.send(
+                    Response::new_err(id, ErrorCode::ServerNotInitialized as i32, message).into(),
+                )?;
+            }
+            Message::Notification(notification) if notification.method != Exit::METHOD => (),
+            message => {
+                return Err(unexpected_initialization_message(
+                    Initialize::METHOD,
+                    message,
+                ));
+            }
+        }
+    }
+}
+
+/// Sends the initialization result and waits for the `initialized` notification.
+fn finish_initialize(
+    connection: &Connection,
+    id: RequestId,
+    initialized: InitializeResult,
+) -> ServerResult<()> {
+    let response = Response::new_ok(id, serde_json::to_value(initialized)?);
+    connection.sender.send(response.into())?;
+    match connection.receiver.recv()? {
+        Message::Notification(notification) if notification.method == Initialized::METHOD => Ok(()),
+        message => Err(unexpected_initialization_message(
+            Initialized::METHOD,
+            message,
+        )),
+    }
+}
+
+fn unexpected_initialization_message(
+    expected: &str,
+    message: Message,
+) -> Box<dyn Error + Send + Sync> {
+    let kind = match message {
+        Message::Request(Request { id, method, .. }) => format!("request {method} ({id})"),
+        Message::Notification(notification) => format!("notification {}", notification.method),
+        Message::Response(response) => format!("response ({})", response.id),
+    };
+    format!("expected {expected}, got {kind}").into()
+}
+
 /// How long the server waits for `exit` after it answers `shutdown`, as long
 /// as `lsp-server` waits.
 const EXIT_WAIT: Duration = Duration::from_secs(30);
@@ -392,8 +451,17 @@ fn wait_for_exit(connection: &Connection, shutdown: &Request) -> ServerResult<()
             Ok(Message::Notification(notification)) if notification.method == Exit::METHOD => {
                 return Ok(());
             }
-            Ok(message) => {
-                return Err(format!("unexpected message during shutdown: {message:?}").into());
+            // The parameters may hold the text of documents and Hovers.
+            Ok(Message::Request(Request { id, method, .. })) => {
+                return Err(
+                    format!("unexpected message during shutdown: request {method} ({id})").into(),
+                );
+            }
+            Ok(Message::Notification(notification)) => {
+                let method = notification.method;
+                return Err(
+                    format!("unexpected message during shutdown: notification {method}").into(),
+                );
             }
             Err(RecvTimeoutError::Timeout) => {
                 return Err("timed out waiting for exit notification".into());
@@ -478,6 +546,7 @@ pub(crate) fn capabilities<P: TranslationProvider>() -> InitializeResult {
                 .collect(),
                 ..Default::default()
             }),
+            experimental: Some(json!({"translationLsp": {"translateHover": true}})),
             ..Default::default()
         },
         server_info: Some(ServerInfo {
@@ -660,6 +729,8 @@ impl<P: TranslationProvider> Server<P> {
         Ok(Self {
             provider,
             cache: Cache::new(settings.translation_limits),
+            descriptions: store.for_descriptions(),
+            failures: Failures::new(),
             store,
             lookups,
             settings,
@@ -768,12 +839,13 @@ impl<P: TranslationProvider> Server<P> {
     fn clear_previews(&mut self) {
         self.clear_problem();
         self.cache.clear();
+        self.failures.clear();
     }
 
     /// Whether stored translations may be left to delete when the cache has
     /// none: memory keeps some, or `disk_cache` keeps them on disk.
     fn has_stored(&self) -> bool {
-        !self.store.is_empty() || self.store.disk_enabled()
+        !self.store.is_empty() || !self.descriptions.is_empty() || self.store.disk_enabled()
     }
 
     /// Whether `Delete translations of this document` has something to
@@ -783,7 +855,7 @@ impl<P: TranslationProvider> Server<P> {
         self.documents
             .get(uri)
             .is_some_and(|document| document.text().is_some())
-            && (self.cache.has_document(uri) || self.has_stored())
+            && (self.cache.has_document(uri) || !self.store.is_empty() || self.store.disk_enabled())
     }
 
     fn check_cache(&mut self) -> RequestResult<P::Context> {
@@ -807,10 +879,14 @@ impl<P: TranslationProvider> Server<P> {
     }
 
     fn request(&mut self, connection: &Connection, request: Request) -> ServerResult<()> {
+        let received = Instant::now();
         self.expire(connection)?;
         let command = request.method == ExecuteCommand::METHOD;
         let id = request.id;
-        if self.scheduler.pending().contains_key(&id) || self.administration_of(&id).is_some() {
+        if self.scheduler.pending().contains_key(&id)
+            || self.scheduler.has_symbol_waiter(&id)
+            || self.administration_of(&id).is_some()
+        {
             // A duplicate live ID is invalid. Retire it once, allowing later reuse
             // without a completed old ticket answering a new request.
             if command {
@@ -835,6 +911,12 @@ impl<P: TranslationProvider> Server<P> {
             HoverRequest::METHOD => {
                 parse(request.params).and_then(|params| self.hover(id.clone(), params))
             }
+            PREPARE_HOVER => parse(request.params)
+                .and_then(|params| self.prepare_hover(&params))
+                .and_then(to_value)
+                .map(Some),
+            TRANSLATE_HOVER => parse(request.params)
+                .and_then(|params| self.translate_hover(id.clone(), params, received)),
             ExecuteCommand::METHOD => parse(request.params)
                 .and_then(|params| self.execute_command(connection, id.clone(), params)),
             _ => Err(failure(ErrorCode::MethodNotFound, "Unsupported request")),
@@ -1234,8 +1316,8 @@ impl<P: TranslationProvider> Server<P> {
             authorization?;
             return to_value(hover).map(Some);
         }
-        // Turning comment Hover off only stops it from starting a translation,
-        // which needs no comments read.
+        // Turning off comment Hover prevents this request from starting a translation.
+        // Symbol Hover can still read comments to check whether its position is in one.
         if !self
             .settings
             .features
@@ -1345,6 +1427,7 @@ impl<P: TranslationProvider> Drop for Server<P> {
     fn drop(&mut self) {
         self.activity.shutdown();
         self.scheduler.stop_all();
+        self.scheduler.stop_passages();
         for work in self.administrations.values() {
             let _ = work.stop.send(None);
         }

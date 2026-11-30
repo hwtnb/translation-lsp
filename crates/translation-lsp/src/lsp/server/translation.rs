@@ -264,7 +264,17 @@ impl<P: TranslationProvider> Server<P> {
         connection: &Connection,
         completion: Finished<P::Context>,
     ) -> ServerResult<()> {
-        self.scheduler.terminated(completion.ticket());
+        let ticket = completion.ticket();
+        let completion = match completion {
+            Finished::Translation(passage, _) if self.scheduler.has_passage(ticket) => {
+                self.expire_work(connection)?;
+                self.finish_passage(connection, passage)?;
+                self.scheduler.terminated(ticket);
+                return self.schedule_ready();
+            }
+            other => other,
+        };
+        self.scheduler.terminated(ticket);
         self.expire(connection)?;
         match completion {
             Finished::Translation(completion, keys) => {

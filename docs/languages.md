@@ -54,6 +54,8 @@ Hover translates the comments of the following languages.
 | Docker Compose | `#` comments, read as YAML |
 | Makefiles | `#` comments, also in recipe lines |
 
+In VS Code, [symbol Hover](usage.md#symbol-hover) works in all of these languages; whether a name has a description depends on the other extensions installed.
+
 Markdown and Plain Text have no comments to read. Select text and use the Code Actions to translate it, or translate the whole document in a tab. In Markdown, a stable selection of prose also starts a translation by itself, as described under [Markdown selection](usage.md#markdown-selection).
 
 ## When a comment is not translated

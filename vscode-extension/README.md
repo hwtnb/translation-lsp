@@ -29,6 +29,7 @@ Each provider's page describes its settings, creating the key, and cost:
 ## Usage
 
 - **Hover:** Hover over a comment to read its translation.
+- **Symbol Hover:** Hover over a name, such as that of a function, to read a translation of what other extensions show there, such as its description.
 - **Markdown selection:** Select Markdown prose and keep the selection; the translation starts in the background. Hover over the selection to read it.
 - **`Translate selection to …`:** This Code Action translates the selection at once.
 - **CodeLens:** The first line of a translation shows above the comment. Click it to read the translation, with buttons to copy, retry, and delete it. It shows about the first 100,000 characters; `Copy` holds all of it.
@@ -40,6 +41,7 @@ Each provider's page describes its settings, creating the key, and cost:
 ## Before you send text
 
 - Merely passing over a comment can consume provider usage once VS Code sends a Hover request.
+- When you hover in VS Code, text shown in Hover by other extensions may also be sent to the provider.
 - If a comment contains a credential, the credential is sent with it.
 - Selecting Markdown prose just to copy it can also send it for translation, unless you turn off `Features: Automatic Selection`.
 - Looking up a word also sends the line it is on.

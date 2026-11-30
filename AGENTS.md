@@ -8,14 +8,16 @@ relative to the repository root.
 - `zed-extension`: Zed's WASM extension bridge and `extension.toml` manifest.
   Select this directory when using **Install Dev Extension**.
 - `vscode-extension`: the VS Code extension (TypeScript, npm), a client of the
-  same server. Its settings table and the languages it starts the server for
-  are checked by the server's tests. Each release package of it holds the
+  same server. `src/symbolHover.ts` collects what the other extensions show in
+  Hover for symbol Hover. Its settings table and the languages it starts the
+  server for are checked by the server's tests. Each release package of it holds the
   server of one release target; `xtask` makes the packages from the release
   archives, and `.github/workflows/publish-vscode.yml` publishes them.
 - `crates/translation-lsp`: native language server. `src/config.rs` owns settings;
   `src/lsp/` owns requests, scheduling, previews, and activity;
   `src/providers/` owns translation providers and authentication;
-  `src/text/` owns comment extraction and Markdown input eligibility;
+  `src/text/` owns comment extraction, Markdown input eligibility, and what is
+  sent of the Hovers of other extensions (`text/description.rs`);
   `src/store.rs` owns the translations kept by what was sent, in memory and
   with `disk_cache` on disk;
   `src/language.rs` names the languages that `extension.toml` registers and maps
@@ -81,6 +83,16 @@ relative to the repository root.
   indentation or surrounding blank lines. Multiline comments that start with
   `/*` also lose their decorative leading `*` (`text/comments.rs`).
 
+  Symbol Hover, in VS Code only, translates what other extensions show in
+  Hover (`lsp/server/symbol_hover.rs`). Each content is sent alone, as the
+  Markdown that `text/description.rs` writes again from how the content reads:
+  never HTML, images, link titles, link definitions, or a link other than to a
+  web page. Read footnotes as ordinary CommonMark. Code blocks stay. A content
+  without text besides code and links is not sent. It is never looked up or sent
+  in parts. A comment that the server recognizes at the Hover position takes
+  precedence. The translation shows as Markdown without a range.
+  A Hover with nothing to show returns `null`.
+
   Except for dictionary entries and `hover.format: "text"`, Hover shows the
   translation through `lsp/preview/markdown.rs`:
   the formatting the translation means
@@ -104,8 +116,8 @@ relative to the repository root.
   as Markdown with every text escaped. Comment Hover never looks a term up, and
   neither does a provider without entries, such as DeepL or Google Cloud
   Translation.
-- The server never guesses a language. Automatic translations (comment Hover
-  and automatic selection) with `source_language` set to `auto` and a
+- The server never guesses a language. Automatic translations (comment Hover,
+  symbol Hover, and automatic selection) with `source_language` set to `auto` and a
   `target_language` code other than Chinese that names no script ask the model
   to start its reply with a line of the language code of each sentence and to
   write the translation after it. The server decides from the codes alone and
@@ -155,8 +167,8 @@ relative to the repository root.
   Action commands keep their version check.
   Hover waiters retain independent cancellation and deadlines, including queue
   waiting time. Accepted comment Hover work survives its response cancellation or
-  expiry, shares the automatic admission limit with selection automation, and
-  retains completed results and failure state for revisits. Accepted distinct
+  expiry, shares the automatic admission limit with symbol Hover and selection
+  automation, and retains completed results and failure state for revisits. Accepted distinct
   ranges and explicit selection/tab translations
   survive selection changes and request cancellation. Only the immediately preceding
   overlapping automatic selection may be superseded by a stable adjustment; other
@@ -165,10 +177,30 @@ relative to the repository root.
   except that range work may bypass a tab waiting for the tab concurrency limit.
   Release execution slots only on worker termination. Ship retained work together
   with range cancellation and per-range failure state.
+
+  The work of symbol Hover is a passage, found by its store key and context
+  (`lsp/server/scheduler/descriptions.rs`), and never joins the work of a
+  range. It stays out of the cache by position, CodeLenses, Code Actions, and
+  progress, so it needs no cancellation or failure state by range:
+  `Cancel all translations` and turning automatic translation off end it, and
+  a failed translation pauses its text for five minutes in memory. A request
+  refused before sending does not pause the text.
+  Keep the most recent 256 failures and prefer any stored translation. Each
+  waiter keeps its completed parts and accepts the rest in arrival order as
+  space opens, until its response deadline. Execute admitted work in admission
+  order. A failed part ends that waiter. If a part has a remembered failure,
+  finish checking for its translation on disk before sending any new passage
+  needed only by that waiter.
+  A passage is dropped without waiters until it is sent, and then goes on past
+  cancellation and edits. An edit refuses only its waiters. It leaves one place
+  of the automatic limit to the other automatic work, and its translations are
+  kept in a memory of their own in `store.rs`, which deleting the translations
+  of a document leaves as it is. The disk files use the same keys as comments.
 - Keep blocking network work off the LSP request loop. Preserve bounded
   concurrency and credential-store locking and revision checks.
-- Keep stdout exclusively for LSP messages. Do not log credentials or document
-  contents. Hover translations stay in memory unless `disk_cache` is enabled,
+- Keep stdout exclusively for LSP messages. Do not log credentials, document
+  contents, or what other extensions show in Hover, in errors and traces
+  either. Hover translations stay in memory unless `disk_cache` is enabled,
   which also writes completed translations to files named by their key
   (`store/disk.rs`). Never write the text sent or the lines around it; a
   dictionary entry holds its word and example sentence, and a translation

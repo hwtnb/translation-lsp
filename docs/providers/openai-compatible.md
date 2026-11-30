@@ -137,7 +137,7 @@ A key file that cannot be used, because it is empty, holds something besides the
 
 The server does not count usage or cost; check them at the service. With `provider.document`, tab translations use the model named there.
 
-Automatic comment Hover and Markdown selection translation send requests without a confirmation, as described under [Usage](../usage.md).
+Comment Hover, symbol Hover in VS Code, and automatic Markdown selection send requests without a confirmation, as described under [Usage](../usage.md).
 
 A model on your computer may take longer than the default deadlines. Raise `hover_timeout_ms`, `selection_timeout_ms`, or `document_timeout_ms` when translations time out; see [Timing](../configuration.md#timing).
 

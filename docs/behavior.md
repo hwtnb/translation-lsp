@@ -21,14 +21,17 @@ A tab translation sent in parts is one piece of work with one slot, but it sends
 
 Accepted work keeps running when the selection changes or is cleared, when you switch tabs, and when the editor cancels a Hover response or the response times out. Moving from comment A to comment B keeps A running or queued; return to either comment to read its result. Merely passing over a comment can therefore consume provider usage once the editor sends a Hover request.
 
+Symbol Hover keeps only what it has already sent: a text still waiting in the queue is dropped when the editor cancels the Hover. Work that was sent goes on after an edit, as its result belongs to no position. Neither progress nor Code Actions show this work, and `Cancel all translations` ends it too.
+
 Editing the source document, closing it, changing the account or API key, or shutting down the server ends the affected work and removes its translations at those positions. The translations kept by what was sent stay, as described under [Cache](#cache), though shutting down keeps only those on disk with `disk_cache`.
 
 Translations keep running, and Hover still works, while the `Settings` menu or a provider's account or key menu is open. Once you choose an item that starts an account operation, Hover and new translations are refused until the operation ends, including while it waits for a choice or a confirmation.
 
 ## Automatic selection
 
-Comment Hover and automatic Markdown selection share a limit of three automatic translations by default. When the limit is reached:
+Comment Hover, symbol Hover, and automatic Markdown selection share a limit of three automatic translations by default, and symbol Hover leaves one of them to the other two. When the limit is reached:
 
+- Symbol Hover waits for space and keeps any parts that have finished. It shows a translation when all parts are ready by the Hover deadline. If a part fails, the server stops waiting for that Hover and drops unsent parts that no other Hover needs.
 - A comment Hover is not accepted. Return to the comment later, or run `Translate selection to …`.
 - Only the latest Markdown selection waits, and the status bar shows `selection not yet accepted`. Selecting D and then E may leave D untranslated.
 
@@ -60,9 +63,9 @@ Before sending a text, the server looks for a translation of the same text made 
 - A tab translation sent in parts looks up each part and sends only the parts not found. Each part is kept once it completes, even if the document then fails.
 - With the DeepL API, Google Cloud Translation, and PLaMo Translate, a selection short enough to be looked up is translated and not kept.
 
-These translations are kept in memory within limits of their own equal to `translation_limits.cache`. With [`disk_cache`](configuration.md#disk-cache), they are also kept on disk and used after a restart. Without it, Hover writes no text to disk; a translation opened in a tab is written to a temporary file, as described under [Opening a translation in a tab](usage.md#opening-a-translation-in-a-tab).
+These translations are kept in memory within limits of their own equal to `translation_limits.cache`. Those of symbol Hover are kept apart within the same limits, so that neither drops the other. With [`disk_cache`](configuration.md#disk-cache), they are also kept on disk and used after a restart. Without it, Hover writes no text to disk; a translation opened in a tab is written to a temporary file, as described under [Opening a translation in a tab](usage.md#opening-a-translation-in-a-tab).
 
-Failed, interrupted, canceled, and expired work never shows a partial translation and is never kept. A failure is shown as an error, not as translated text. What deleting removes is described under [Deleting cached translations](usage.md#deleting-cached-translations).
+Failed, interrupted, canceled, and expired work never shows a partial translation and is never kept. Failures in range or tab translation appear as errors. A failed symbol Hover shows nothing. What deleting removes is described under [Deleting cached translations](usage.md#deleting-cached-translations).
 
 ## CodeLens lines after an edit
 
@@ -103,6 +106,6 @@ An explicit temporary service error, including an overload reported after HTTP 2
 
 Usage limits, account restrictions, and configuration errors pause automatic translation and return an error. After fixing the cause, run a selection or document translation explicitly. Automatic translation resumes when that succeeds; restarting or reconnecting is not needed.
 
-Work accepted before the pause sends no new request and keeps its failure, and the pause is not reported again for each of them. The providers that take an API key also pause for billing, key, model, and permission errors; see Errors and pauses on the [Anthropic API](providers/anthropic.md#errors-and-pauses), [OpenAI API](providers/openai-api.md#errors-and-pauses), and [OpenAI-compatible API](providers/openai-compatible.md#errors-and-pauses) pages.
+Work accepted before the pause sends no new request. Range translations keep their failure. Symbol Hover records a failure only if the passage was sent. Queued requests do not each report the pause. The providers that take an API key also pause for billing, key, model, and permission errors; see Errors and pauses on the [Anthropic API](providers/anthropic.md#errors-and-pauses), [OpenAI API](providers/openai-api.md#errors-and-pauses), and [OpenAI-compatible API](providers/openai-compatible.md#errors-and-pauses) pages.
 
 When a document is sent in parts, the success of one part counts as a successful explicit translation, even when the document fails as a whole.

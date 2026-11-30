@@ -20,6 +20,9 @@ pub(crate) struct MockOptions {
     pub fail: bool,
     /// Automatic translations find the text already in the target language.
     pub same_language: bool,
+    /// Writes a line to the standard error for each text asked for, so that
+    /// a test can count them.
+    pub log_requests: bool,
 }
 
 impl MockOptions {
@@ -46,6 +49,7 @@ impl MockOptions {
                 }
                 "--mock-fail" => options.fail = true,
                 "--mock-same-language" => options.same_language = true,
+                "--mock-log-requests" => options.log_requests = true,
                 "--mock-timeout-ms" => {
                     let milliseconds: u64 = args.next().ok_or("Missing mock timeout")?.parse()?;
                     if !(1..=30_000).contains(&milliseconds) {
@@ -87,6 +91,10 @@ const PARAGRAPH: &str =
 /// The comment of `samples/icons.rs`, whose translation keeps icon names of
 /// VS Code, starting with its first line.
 const ICONS_BODY: &str = "Press $(sync) to refresh the view.\nThe `$(file)` button opens the file.";
+/// What is sent for the description of `retryLimit` in
+/// `samples/symbol-hover.ts`, as VS Code shows it.
+const DESCRIPTION: &str = "Returns how often a **request** is sent again.\n\nSee [the guide](https://example.com/retry), or use withoutDescription instead.\n\n*@param* `failures` — The failures so far.\n\n*@example*\n\n```ts\nretryLimit(2); // 3\n```";
+const DESCRIPTION_JA: &str = "**要求** を送り直す回数を返す。\n\n[ガイド](https://example.com/retry)を参照するか、代わりに withoutDescription を使う。\n\n*@param* `failures` — これまでの失敗の回数。\n\n*@example*\n\n```ts\nretryLimit(2); // 3\n```";
 /// The term of the Markdown sample that the mock provider looks up.
 const TERM: &str = "retry_count";
 const TERM_ENTRY: &str = r#"{"senses": [{"part_of_speech": "識別子", "meaning": "再試行の回数"}], "parts": [{"part": "retry", "meaning": "再試行"}, {"part": "count", "meaning": "回数"}], "combined": "再試行した回数", "example": {"text": "The retry_count value is preserved.", "translation": "retry_count の値は保持される。"}}"#;
@@ -224,6 +232,9 @@ impl TranslationProvider for MockProvider {
         target_language: &str,
         context: MockContext,
     ) -> Result<Translated<MockContext>, Error> {
+        if self.options.log_requests {
+            eprintln!("translation-lsp: mock request");
+        }
         sleep(self.options.delay).await;
         if self.options.fail {
             return Err(Error::failed("Simulated mock translation failure"));
@@ -244,6 +255,9 @@ impl TranslationProvider for MockProvider {
             ICONS_BODY => {
                 "$(sync) を押すと、ビューを更新する。\n`$(file)` のボタンは、そのファイルを開く。"
             }
+            DESCRIPTION => DESCRIPTION_JA,
+            "A request that waits to be sent." => "送られるのを待つ要求。",
+            "The address that the request is sent to." => "要求を送る先のアドレス。",
             PARAGRAPH => {
                 "`retry_count` の値を維持する。\n一時的な障害が発生した場合に限り再試行する。🚀"
             }

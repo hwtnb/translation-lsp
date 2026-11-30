@@ -37,6 +37,14 @@ pub(super) enum Task<C> {
         /// The stored translations it uses, if any.
         store: Option<StoreUse>,
     },
+    /// Reads the cache for a description whose recent failure bars sending it.
+    CachedDescription {
+        text: String,
+        target_language: String,
+        context: C,
+        generation: u64,
+        store: Store,
+    },
     Administration {
         command: String,
         ui: Ui,
@@ -202,6 +210,26 @@ pub(super) async fn run_job<P: TranslationProvider>(
             };
             Finished::Translation(Completion { ticket, result }, keys)
         }
+        Task::CachedDescription {
+            text,
+            target_language,
+            context,
+            generation,
+            store,
+        } => {
+            let started = || finished.send(WorkerEvent::Started(ticket)).is_ok();
+            let result = until_deadline(&mut deadline, started, async {
+                provider.check_admission(&context, generation)?;
+                let key = store.key(Output::Range, &target_language, Sent::Passage(&text));
+                let same_language =
+                    store.key(Output::Range, &target_language, Sent::SameLanguage(&text));
+                stored_passage(&store, key, Some(same_language), &context)
+                    .await
+                    .ok_or_else(|| ProviderError::failed("Description is not cached"))
+            })
+            .await;
+            Finished::Translation(Completion { ticket, result }, Vec::new())
+        }
         Task::OpenSettings { ui } => {
             let result = until_deadline(&mut deadline, || true, async {
                 ui.open_settings().await?;
@@ -250,22 +278,10 @@ pub(super) async fn passage<P: TranslationProvider>(
     let same_language = store.key(output, target_language, Sent::SameLanguage(text));
     let keys = vec![translation, same_language];
     if *read {
-        if let Some(Content::Translation(text)) = store.get(translation).await {
-            let translated = Translated {
-                text,
-                context,
-                kind: Kind::Translation,
-            };
-            return Ok((translated, keys));
-        }
-        if intent == Intent::Automatic
-            && store.get(same_language).await == Some(Content::SameLanguage)
+        let same_language_key = (intent == Intent::Automatic).then_some(same_language);
+        if let Some(translated) =
+            stored_passage(store, translation, same_language_key, &context).await
         {
-            let translated = Translated {
-                text: String::new(),
-                context,
-                kind: Kind::SameLanguage,
-            };
             return Ok((translated, keys));
         }
         // The provider may have stopped while the disk was read.
@@ -280,6 +296,27 @@ pub(super) async fn passage<P: TranslationProvider>(
         Kind::Entry(_) => (),
     }
     Ok((translated, keys))
+}
+
+/// Reads cached passage results, giving a translation precedence.
+async fn stored_passage<C: Clone>(
+    store: &Store,
+    key: Key,
+    same_language: Option<Key>,
+    context: &C,
+) -> Option<Translated<C>> {
+    let (text, kind) = if let Some(Content::Translation(text)) = store.get(key).await {
+        (text, Kind::Translation)
+    } else if store.get(same_language?).await == Some(Content::SameLanguage) {
+        (String::new(), Kind::SameLanguage)
+    } else {
+        return None;
+    };
+    Some(Translated {
+        text,
+        context: context.clone(),
+        kind,
+    })
 }
 
 /// Looks up `term`, selected from `line`, unless `store` has its entry, and

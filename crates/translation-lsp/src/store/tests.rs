@@ -570,3 +570,32 @@ async fn only_clearing_touches_the_disk_with_disk_cache_off() {
     drop(writer);
     assert!(path.exists());
 }
+
+#[test]
+fn descriptions_have_a_memory_of_their_own_with_the_same_limits() {
+    let store = store(
+        json!({"translation_limits": {"cache": {"entries": 2}}}),
+        None,
+    );
+    let descriptions = store.for_descriptions();
+    let one = passage(&store, "One.");
+    store.put(one, translation("一"));
+    assert!(descriptions.is_empty());
+    assert_eq!(descriptions.peek(one), None);
+    assert_eq!(descriptions.changes(), 0);
+    let keys = ["A.", "B.", "C."].map(|text| passage(&descriptions, text));
+    for key in keys {
+        descriptions.put(key, translation("訳"));
+    }
+    assert_eq!(
+        keys.map(|key| descriptions.peek(key).is_some()),
+        [false, true, true]
+    );
+    assert_eq!(store.peek(one), Some(translation("一")));
+    assert_eq!(store.changes(), 1);
+    store.remove(&keys);
+    assert!(!descriptions.is_empty());
+    // Forgetting everything forgets both.
+    store.clear();
+    assert!(store.is_empty() && descriptions.is_empty());
+}

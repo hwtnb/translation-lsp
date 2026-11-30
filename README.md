@@ -167,6 +167,7 @@ The rules of these operations are described under [Usage](docs/usage.md), and th
 ## Before you send text
 
 - Merely passing over a comment can consume provider usage once the editor sends a Hover request.
+- Showing Hover in VS Code can also send the provider the text that other extensions show in it.
 - If a comment contains a credential, the credential is sent with it.
 - With automatic selection on (`features.automatic_selection` / `translationLsp.features.automaticSelection`), selecting Markdown prose just to copy it can also send it for translation.
 - Looking up a word also sends the line it is on.

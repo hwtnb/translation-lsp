@@ -1,6 +1,13 @@
+mod descriptions;
+
+use std::collections::BTreeMap;
+
 use crate::{lsp::preview::markdown::Urls, providers::Intent};
 
 use super::*;
+
+use descriptions::Passage;
+pub(super) use descriptions::{PartState, SymbolPart, SymbolWaiter, TranslationDocument};
 
 pub(super) struct Pending {
     pub ticket: u64,
@@ -82,9 +89,18 @@ pub(super) struct Owners {
     notice: bool,
     /// A tab translation.
     tab: bool,
+    /// A Hover over a symbol, which asks for a passage and no range.
+    symbol_hover: bool,
 }
 
 impl Owners {
+    fn symbol_hover() -> Self {
+        Self {
+            symbol_hover: true,
+            ..Self::default()
+        }
+    }
+
     fn add(&mut self, request: &TranslationRequest, is_comment: bool) {
         match request {
             TranslationRequest::Reply(_, PendingReply::Hover(..)) => {
@@ -112,7 +128,7 @@ impl Owners {
     /// Whether only automatic requests own it, so it counts toward the
     /// automatic limit.
     pub fn automatic_only(self) -> bool {
-        (self.selection || self.comment_hover) && !self.manual && !self.tab
+        (self.selection || self.comment_hover || self.symbol_hover) && !self.manual && !self.tab
     }
     /// Whether a stable automatic selection is its only owner.
     pub fn selection_only(self) -> bool {
@@ -135,6 +151,7 @@ impl Owners {
 }
 
 pub(super) struct Translation<C> {
+    admission_order: u64,
     pub context: C,
     pub target: TranslationTarget,
     pub is_comment: bool,
@@ -177,9 +194,17 @@ pub(super) enum Sharing {
 }
 
 pub(super) struct Scheduler<C> {
+    last_admission: u64,
     /// Hover requests waiting for a translation.
     pending: HashMap<RequestId, Pending>,
     translations: HashMap<u64, Translation<C>>,
+    /// The translations of what other extensions show in Hover, which belong
+    /// to no range.
+    passages: HashMap<u64, Passage<C>>,
+    /// Passage work still waiting for admission, in arrival order.
+    deferred_passages: BTreeMap<u64, Passage<C>>,
+    /// The requests waiting for passages.
+    symbols: HashMap<RequestId, SymbolWaiter>,
     /// Slots keep their dispatch category; adding another output does not start another operation.
     /// A canceled job occupies its slot until the worker acknowledges termination.
     dispatched: HashMap<u64, bool>,
@@ -188,14 +213,23 @@ pub(super) struct Scheduler<C> {
 impl<C> Default for Scheduler<C> {
     fn default() -> Self {
         Self {
+            last_admission: 0,
             pending: HashMap::new(),
             translations: HashMap::new(),
+            passages: HashMap::new(),
+            deferred_passages: BTreeMap::new(),
+            symbols: HashMap::new(),
             dispatched: HashMap::new(),
         }
     }
 }
 
 impl<C> Scheduler<C> {
+    fn next_admission(&mut self) -> u64 {
+        self.last_admission += 1;
+        self.last_admission
+    }
+
     pub fn translations(&self) -> &HashMap<u64, Translation<C>> {
         &self.translations
     }
@@ -242,6 +276,7 @@ impl<C> Scheduler<C> {
                     .values()
                     .filter_map(Translation::execution_deadline),
             )
+            .chain(self.description_deadlines())
             .min()
     }
 
@@ -301,8 +336,8 @@ impl<C> Scheduler<C> {
             .collect()
     }
 
-    /// Stops every translation and removes every waiter, which the caller
-    /// answers.
+    /// Stops every translation of a range and removes every Hover waiter,
+    /// which the caller answers.
     pub fn stop_all(&mut self) -> Vec<RequestId> {
         for (_, work) in self.translations.drain() {
             work.deadline.send_replace(None);
@@ -354,16 +389,21 @@ impl<C> Scheduler<C> {
 
     pub fn admitted(&self) -> usize {
         self.translations.len()
+            + self.passages.len()
             + self
                 .dispatched
                 .keys()
-                .filter(|ticket| !self.translations.contains_key(ticket))
+                .filter(|ticket| {
+                    !self.translations.contains_key(ticket) && !self.passages.contains_key(ticket)
+                })
                 .count()
     }
     pub fn automatic_count(&self) -> usize {
         self.translations
             .values()
-            .filter(|w| w.owners.automatic_only())
+            .map(|w| w.owners)
+            .chain(self.passages.values().map(|passage| passage.owners))
+            .filter(|owners| owners.automatic_only())
             .count()
     }
     pub fn available(&self, settings: &Settings, automatic: bool) -> bool {
@@ -391,7 +431,8 @@ impl<C> Scheduler<C> {
         if matches!(
             request,
             TranslationRequest::Reply(_, PendingReply::Hover(..))
-        ) && self.pending.len() >= settings.translation_limits.work.hover_waiters
+        ) && self.pending.len() + self.symbols.len()
+            >= settings.translation_limits.work.hover_waiters
         {
             return Err(failure(
                 ErrorCode::RequestFailed,
@@ -458,9 +499,11 @@ impl<C> Scheduler<C> {
             task,
         } = prepared;
         let (deadline, _) = watch::channel(None);
+        let admission_order = self.next_admission();
         self.translations.insert(
             ticket,
             Translation {
+                admission_order,
                 context,
                 target,
                 is_comment,
@@ -524,6 +567,8 @@ impl<C> Scheduler<C> {
         now: Instant,
     ) -> RequestResult<()> {
         let limits = settings.translation_limits.work;
+        let wanted = self.ready_passages(now);
+        self.admit_deferred_passages(settings, &wanted);
         while self.dispatched.len() < limits.concurrent {
             let tabs = self.dispatched.values().filter(|tab| **tab).count();
             let next = self
@@ -532,28 +577,29 @@ impl<C> Scheduler<C> {
                 .filter(|(_, work)| {
                     work.task.is_some() && (!work.owners.tab() || tabs < limits.documents)
                 })
-                .map(|(&ticket, _)| ticket)
+                .map(|(&ticket, work)| (work.admission_order, ticket))
+                .chain(self.queued_passages(&wanted))
                 .min();
-            let Some(ticket) = next else {
+            let Some((_, ticket)) = next else {
                 break;
             };
+            if let Some(passage) = self.passages.get_mut(&ticket) {
+                send_job(jobs, passage.start(ticket, now))?;
+                self.dispatched.insert(ticket, false);
+                continue;
+            }
             let work = self.translations.get_mut(&ticket).unwrap();
             work.started = Some(now);
             let task = work.task.take().unwrap();
             let deadline = work.deadline.subscribe();
             let tab = work.owners.tab();
             self.update_deadline(ticket);
-            jobs.try_send(Job {
+            let job = Job {
                 ticket,
                 deadline,
                 task,
-            })
-            .map_err(|_| {
-                failure(
-                    ErrorCode::InternalError,
-                    "Translation worker is unavailable",
-                )
-            })?;
+            };
+            send_job(jobs, job)?;
             self.dispatched.insert(ticket, tab);
         }
         Ok(())
@@ -562,6 +608,15 @@ impl<C> Scheduler<C> {
     pub fn terminated(&mut self, ticket: u64) {
         self.dispatched.remove(&ticket);
     }
+}
+
+fn send_job<C>(jobs: &JobSender<C>, job: Job<C>) -> RequestResult<()> {
+    jobs.try_send(job).map_err(|_| {
+        failure(
+            ErrorCode::InternalError,
+            "Translation worker is unavailable",
+        )
+    })
 }
 
 #[cfg(test)]

@@ -5,6 +5,8 @@ use super::{commands::Caller, *};
 /// The menu message while the automatic features follow the settings.
 const AUTOMATIC_ON: &str =
     "Automatic translation: On  \n(comment Hover and automatic selection translation)";
+/// [`AUTOMATIC_ON`] for an editor that also has symbol Hover.
+const AUTOMATIC_ON_WITH_SYMBOLS: &str = "Automatic translation: On  \n(comment Hover, symbol Hover, and automatic selection translation)";
 /// The menu message after the user turned the automatic features off.
 const AUTOMATIC_OFF: &str = "Automatic translation: Off until the language server restarts";
 /// The button of a translation card that translates its range again.
@@ -40,6 +42,8 @@ impl<P: TranslationProvider> Server<P> {
     pub(super) fn menu_message(&self) -> &'static str {
         if self.settings.features.automatic_paused() {
             AUTOMATIC_OFF
+        } else if self.ui.capabilities.choose {
+            AUTOMATIC_ON_WITH_SYMBOLS
         } else {
             AUTOMATIC_ON
         }
@@ -210,9 +214,8 @@ impl<P: TranslationProvider> Server<P> {
         Ok(())
     }
 
-    /// Turns comment Hover and automatic selection translation back to the
-    /// settings, or off. Turning them off cancels the translations that only
-    /// they wait for.
+    /// Restores the configured automatic features or turns them off. Turning
+    /// them off cancels translations requested only by those features.
     pub(super) fn set_automatic(&mut self, connection: &Connection, on: bool) -> RequestResult<()> {
         self.settings.features.pause_automatic(!on);
         self.ui.refresh_lenses().map_err(provider_failure)?;
@@ -230,6 +233,6 @@ impl<P: TranslationProvider> Server<P> {
         for ticket in tickets {
             self.cancel_range(connection, ticket, ErrorCode::RequestCanceled)?;
         }
-        Ok(())
+        self.stop_symbol_hovers(connection)
     }
 }

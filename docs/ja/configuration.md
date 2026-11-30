@@ -102,6 +102,7 @@ DeepL API、Google Cloud Translation、PLaMo Translateは指示文を受け付�
 | Zed（`initialization_options`） | VS Code | 切り替える機能 | 言語ID |
 | --- | --- | --- | --- |
 | `features.comment_hover` | `translationLsp.features.commentHover` | コメントのホバーで翻訳を始める。 | 下の表の `markdown` と `plaintext` を除くすべての言語ID |
+| `features.symbol_hover` | `translationLsp.features.symbolHover` | VS Codeで、[名前へのホバー](usage.md#シンボルのホバー)で翻訳を始める。Zedでは何も変わらない。 | 下の表の `markdown` と `plaintext` を除くすべての言語ID |
 | `features.automatic_selection` | `translationLsp.features.automaticSelection` | 安定したMarkdownの選択から翻訳を始める。 | `markdown` |
 | `features.selection_action` | `translationLsp.features.selectionAction` | コードアクションの `Translate selection to …`。 | 下の表のすべての言語ID |
 | `features.document_action` | `translationLsp.features.documentAction` | コードアクションの `Translate selection to … and open in tab` と `Translate document to … and open in tab`。 | `markdown`、`plaintext` |
@@ -279,7 +280,7 @@ VS Codeでは、`javascript`、`kotlin`、`proto`、`hcl` の設定は、VS Code
 
 `disk_cache` をオフにしても、ファイルは残ります。消すには、`Delete all cached translations` を選ぶか、フォルダーを消します。`Delete all cached translations` は、ほかのプロバイダーやモデルの分も含め、フォルダーの訳文をすべて消します。`disk_cache` がオフでも消します。
 
-ほかの削除のコマンドは、`disk_cache` がオンのときは削除する結果のファイルも消し、オフのあいだはファイルを消しません。[キャッシュされた訳文の削除](usage.md#キャッシュされた訳文の削除)を参照してください。
+ほかの削除コマンドは、`disk_cache` がオンのときに削除する結果のファイルも消します。オフの間はファイルが残ります。コメントとシンボルのホバーが同じ文章を送る場合はファイルを共有するため、文書の訳文を削除すると、シンボルのホバーで使うファイルも消えることがあります。[キャッシュされた訳文の削除](usage.md#キャッシュされた訳文の削除)を参照してください。
 
 ## タイミング
 
@@ -299,7 +300,7 @@ VS Codeでは、`javascript`、`kotlin`、`proto`、`hcl` の設定は、VS Code
 
 | Zed（`initialization_options`） | VS Code | 既定値 | 対象 |
 | --- | --- | --- | --- |
-| `translation_limits.input_kib.hover` | `translationLsp.translationLimits.inputKib.hover` | `16` | 新たに開始するコメントのホバー、Markdownバックグラウンド翻訳、ホバーに表示する手動選択の翻訳。 |
+| `translation_limits.input_kib.hover` | `translationLsp.translationLimits.inputKib.hover` | `16` | 新たに開始するコメントのホバー、シンボルのホバーの1つずつの内容、Markdownバックグラウンド翻訳、ホバーに表示する手動選択の翻訳。 |
 | `translation_limits.input_kib.document` | `translationLsp.translationLimits.inputKib.document` | `1024` | 別タブに開く全文・選択範囲の翻訳。 |
 | `translation_limits.output_kib` | `translationLsp.translationLimits.outputKib` | `4096` | 表示先によらず、完成した訳文。 |
 
@@ -325,14 +326,14 @@ VS Codeでは、`javascript`、`kotlin`、`proto`、`hcl` の設定は、VS Code
 | `translation_limits.work.admitted` | `translationLsp.translationLimits.work.admitted` | `8` | 実行中と待機中の翻訳の合計（取り消しを指示したものも、ワーカーが終わるまで数える）。 |
 | `translation_limits.work.concurrent` | `translationLsp.translationLimits.work.concurrent` | `2` | 同時に実行する翻訳の数。 |
 | `translation_limits.work.documents` | `translationLsp.translationLimits.work.documents` | `1` | タブ翻訳として同時に始める処理の数。 |
-| `translation_limits.work.automatic` | `translationLsp.translationLimits.work.automatic` | `3` | 手動・タブ翻訳の依頼がなく、コメントのホバーや自動選択によって保持する翻訳の数。 |
+| `translation_limits.work.automatic` | `translationLsp.translationLimits.work.automatic` | `3` | 手動・タブ翻訳の依頼がなく、コメントのホバー、シンボルのホバー、自動選択によって保持する翻訳の数。 |
 | `translation_limits.work.hover_waiters` | `translationLsp.translationLimits.work.hoverWaiters` | `16` | 同時に待つホバー応答の数。 |
 | `translation_limits.cache.entries` | `translationLsp.translationLimits.cache.entries` | `64` | 成功・失敗・タブ用を合わせたすべての文書の項目数。 |
 | `translation_limits.cache.capacity_kib` | `translationLsp.translationLimits.cache.capacityKib` | `16384` | 保存する文章の合計容量（KiB）。プロセス全体のメモリ上限ではない。 |
 
 処理の件数は `documents <= concurrent <= admitted` と `automatic < admitted` を満たす必要があります。明示依頼の受付余地を残す制約であり、実行枠を常に空けておくものではありません。同時実行数を増やすと翻訳プロバイダーへの同時要求も増えます。
 
-1件の最大結果を格納できるよう、キャッシュの実効容量は `cache.capacity_kib` と `output_kib` の大きい方になります。[キャッシュ](behavior.md#キャッシュ)で説明する、送った内容で引く訳文のメモリーにも、これとは別に同じ2つの上限を当てはめます。
+1件の最大結果を格納できるよう、キャッシュの実効容量は `cache.capacity_kib` と `output_kib` の大きい方になります。[キャッシュ](behavior.md#キャッシュ)で説明する、送った内容で引く訳文のメモリーにも、これとは別に同じ2つの上限を当てはめます。シンボルのホバーの訳文には、さらに別に当てはめます。
 
 メタデータ、原文、処理中の入力、一時ファイルはこの文章容量に含めません。既定値は連続して読む用途の出発点であり、翻訳プロバイダーや機器の測定上限ではありません。省略した入れ子の項目は既定値を使い、変更後は言語サーバーを再起動してください。
 

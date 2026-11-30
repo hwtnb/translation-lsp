@@ -9,6 +9,8 @@ use crate::language::Language;
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Feature {
     CommentHover,
+    /// The translation of what other extensions show in Hover, in VS Code.
+    SymbolHover,
     AutomaticSelection,
     SelectionAction,
     DocumentAction,
@@ -19,9 +21,9 @@ pub(crate) enum Feature {
 
 impl Feature {
     /// Whether the feature runs in a registered language.
-    pub(super) fn applies_to(self, language: Language) -> bool {
+    pub fn applies_to(self, language: Language) -> bool {
         match self {
-            Self::CommentHover => !language.is_prose(),
+            Self::CommentHover | Self::SymbolHover => !language.is_prose(),
             Self::AutomaticSelection => language == Language::Markdown,
             Self::SelectionAction => true,
             Self::DocumentAction => language.is_prose(),
@@ -31,7 +33,10 @@ impl Feature {
 
     /// Whether the feature starts translations without being asked.
     pub fn automatic(self) -> bool {
-        matches!(self, Self::CommentHover | Self::AutomaticSelection)
+        matches!(
+            self,
+            Self::CommentHover | Self::SymbolHover | Self::AutomaticSelection
+        )
     }
 
     pub(super) fn language_ids(self) -> Vec<&'static str> {
@@ -47,6 +52,7 @@ impl fmt::Display for Feature {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::CommentHover => "comment_hover",
+            Self::SymbolHover => "symbol_hover",
             Self::AutomaticSelection => "automatic_selection",
             Self::SelectionAction => "selection_action",
             Self::DocumentAction => "document_action",
@@ -166,8 +172,9 @@ mod tests {
     ];
 
     const GENERIC: &str = "Invalid translation settings: check field names and value types";
-    const FEATURES: [(Feature, &str); 5] = [
+    const FEATURES: [(Feature, &str); 6] = [
         (Feature::CommentHover, "comment_hover"),
+        (Feature::SymbolHover, "symbol_hover"),
         (Feature::AutomaticSelection, "automatic_selection"),
         (Feature::SelectionAction, "selection_action"),
         (Feature::DocumentAction, "document_action"),
@@ -372,6 +379,7 @@ mod tests {
         let comments = &LANGUAGE_IDS[..LANGUAGE_IDS.len() - 2];
         for (feature, name, language_ids) in [
             (Feature::CommentHover, "comment_hover", comments),
+            (Feature::SymbolHover, "symbol_hover", comments),
             (
                 Feature::AutomaticSelection,
                 "automatic_selection",
@@ -441,13 +449,13 @@ mod tests {
         assert!(features.automatic_paused());
         assert_eq!(
             enabled(&features, Language::Markdown),
-            [false, false, true, true, true]
+            [false, false, false, true, true, true]
         );
         features.pause_automatic(false);
-        assert_eq!(enabled(&features, Language::Markdown), [true; 5]);
+        assert_eq!(enabled(&features, Language::Markdown), [true; 6]);
         assert_eq!(
             enabled(&features, Language::Rust),
-            [false, true, true, true, true]
+            [false, true, true, true, true, true]
         );
     }
 }

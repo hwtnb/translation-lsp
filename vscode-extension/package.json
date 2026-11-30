@@ -258,35 +258,41 @@
             "markdownDescription": "%setting.features.commentHover%",
             "order": 0
           },
+          "translationLsp.features.symbolHover": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%setting.features.symbolHover%",
+            "order": 1
+          },
           "translationLsp.features.automaticSelection": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%setting.features.automaticSelection%",
-            "order": 1
+            "order": 2
           },
           "translationLsp.features.selectionAction": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%setting.features.selectionAction%",
-            "order": 2
+            "order": 3
           },
           "translationLsp.features.documentAction": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%setting.features.documentAction%",
-            "order": 3
+            "order": 4
           },
           "translationLsp.features.commentLens": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "%setting.features.commentLens%",
-            "order": 4
+            "order": 5
           },
           "translationLsp.features.languages": {
             "type": "object",
             "default": {},
             "markdownDescription": "%setting.features.languages%",
-            "order": 5
+            "order": 6
           }
         }
       },

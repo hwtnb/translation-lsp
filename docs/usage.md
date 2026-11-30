@@ -21,6 +21,24 @@ With `source_language` set to `auto`, a comment already written in the target la
 
 The editor controls Hover placement and width. The extension cannot guarantee placement above the text or that the popup leaves all source text visible.
 
+## Symbol Hover
+
+In VS Code, Hover over a name, such as that of a function or a type, also shows a translation of what other extensions show in Hover there, such as the description from its documentation comment. Until the translation completes, Hover shows only what they show, and the translation then appears next to it. Zed has no symbol Hover, as its extensions cannot read what other language servers show in Hover.
+
+Every extension that shows something in Hover is included. Each content of the Hover is translated on its own. Code blocks stay, so a signature in the same content as the description appears in the translation too. A content with no text besides code and links, such as the signature of a name without a description, is not sent.
+
+A name shows no translation in these cases:
+
+- Every content is already in the target language, as for [Comment Hover](#comment-hover). With some of them, the translation holds only the others.
+- A translation failed and no saved result is available. The server remembers up to 256 recent failures for five minutes each. If a result may be on disk, the server checks there before sending other texts needed only by this Hover.
+- The time limit expires before all translations are ready. See [Admission and execution slots](behavior.md#admission-and-execution-slots).
+- The contents are more than 16 or longer than 256 KiB in total, or one is longer than `translation_limits.input_kib.hover`.
+- Another extension takes longer than two seconds to answer. Until it answers, Hover at that place shows no translation.
+
+When the waiting slots are full, a new Hover can show a translation only if all its results are already in memory. A new Hover at the same position shows no translation while the extension is still collecting Hovers there.
+
+Some extensions ask for Hover themselves, for their own features or for someone who shares the session. Such a request can also start a translation. To turn symbol Hover off, set [`features.symbol_hover`](configuration.md#features) (`translationLsp.features.symbolHover`) to `false`.
+
 ## Markdown selection
 
 With a provider ready, as described under [Set up a provider](../README.md#set-up-a-provider), and automatic selection enabled (`features.automatic_selection` / `translationLsp.features.automaticSelection`), select Markdown prose and keep the selection stable. Translation starts in the background after [`selection_debounce_ms`](configuration.md#timing); Hover over that range to read it. There is no background completion notification.
@@ -133,7 +151,7 @@ In VS Code, the opened text shows about the first 100,000 characters, while `Cop
 
 In Zed, `Settings` and provider account menus open as cards. In VS Code, they open as a titled list at the top of the window.
 
-Turning automatic translation off stops comment Hover and automatic Markdown selection from starting translations until the language server restarts, and cancels translations they started that nothing else asked for. Translations already finished still appear on Hover, and `Translate`, Code Actions, and tab translations keep working. `Auto-translate: On` above Markdown and Plain Text turns it off the same way, and then reads `Auto-translate: Off`.
+Turning automatic translation off stops comment Hover, symbol Hover, and automatic Markdown selection from starting translations until the language server restarts, and cancels translations they started that nothing else asked for. Completed range translations still appear on Hover. Symbol Hover shows no translation, including saved results. `Translate`, Code Actions, and tab translations keep working. `Auto-translate: On` above Markdown and Plain Text turns it off the same way, and then reads `Auto-translate: Off`.
 
 In a file with many comments, each comment gets a line. With [`features.comment_lens`](configuration.md#features) (`translationLsp.features.commentLens`) set to `false`, comments without a translation, a failure, or one in progress get no line, and the menu moves above the first line, as in Markdown.
 
@@ -142,6 +160,8 @@ In a file with many comments, each comment gets a line. With [`features.comment_
 While translation is queued or running, the editor shows progress in its status bar (in Zed, a spinner and text directly in the left status bar). `Queued: 1` means one queued translation. `Translating: 1, queued: 0` means one translation is running with none queued.
 
 Requests for the same range count as one translation. A tab translation of that range counts separately when it is separate work, as described under [Admission and execution slots](behavior.md#admission-and-execution-slots). Other language-server activity can take priority in this shared area.
+
+Symbol Hover shows no progress or failure messages.
 
 The spinner disappears when work ends, including cancellation and timeout. Hover over the original text to check the result. On clients that support server status, translation failures and timeouts leave a warning that clears on retry, deletion of the cached result, editing, or closing the document. Clients without these display capabilities retain Hover and explicit-operation notifications.
 
@@ -178,6 +198,8 @@ What each command removes:
 - `Delete translations of this document` removes every result of the document. It also removes the kept translations of what its current text sends with the current settings: the whole text, its parts when a tab sends it in parts, and in code each comment. After a restart, when nothing of the document is in the cache, it still removes these, but not the translations of text you selected earlier; `Delete all cached translations` removes those too.
 - `Delete all cached translations` removes the results of every document, including those added while the confirmation was open.
 
+`Delete all cached translations` clears the memory and disk cache for symbol Hover. Deleting translations of a document leaves symbol Hover results in memory. With `disk_cache` enabled, the command also deletes a stored symbol Hover file if a comment in the document sends the same text.
+
 Each command also removes the translations kept by what was sent, described under [Cache](behavior.md#cache), that the deleted results came from. The first two remove them from disk only with `disk_cache` enabled; `Delete all cached translations` removes every kept translation on disk even with `disk_cache` off.
 
 After deletion, the next comment Hover can translate the comment again. To translate a Markdown range again, reselect it or use a manual translation action. Open translation tabs stay open, and work already in progress can add its result to the cache when it finishes.
@@ -200,11 +222,13 @@ PLaMo Translate takes no instructions either, and the server sends it the text a
 
 To look up a term, the model is instructed to reply with a JSON object of meanings, word parts, and an example. The server builds the entry from that object and escapes every text of the reply, so the reply cannot add links, images, or other formatting to the Hover. A reply that is not such an object is reported as an error; retry it from Code Actions.
 
+For [symbol Hover](#symbol-hover), the extension sends each content of the Hover as Markdown: its text, code, headings, lists, tables, and links to web pages. Images, HTML, the titles of links, and the destinations of other links, such as files and commands, are left out. A path or a value that stands in the text or in code is sent with it.
+
 The extension does not send conversation history, and does not write translations back into the source document. A text whose translation the server already keeps for the same request is not sent again, except by a retry; see [Cache](behavior.md#cache).
 
 ### Text already in the target language
 
-For comment Hover and automatic Markdown selection with `source_language` set to `auto`, a model that takes instructions is also asked for the language of each sentence, where code, identifiers, and URLs do not count. The server shows nothing when every sentence is in the target language. Otherwise it shows the translation, and reports a reply without one as an error.
+For comment Hover, symbol Hover, and automatic Markdown selection with `source_language` set to `auto`, a model that takes instructions is also asked for the language of each sentence, where code, identifiers, and URLs do not count. The server shows nothing when every sentence is in the target language. Otherwise it shows the translation. A reply without a translation is an error. Symbol Hover shows nothing in that case.
 
 PLaMo Translate gives no language. For the same translations, the server shows nothing when the reply is the text sent, apart from whitespace at its start and end, whatever `target_language` is. When the model returns such text rewritten, the server shows the reply as a translation. Explicit translations, and every translation with `source_language` set to a language, show the reply.
 
