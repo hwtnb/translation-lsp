@@ -126,6 +126,10 @@ git = [{ path = "LICENSE", checksum = "95ced5ecf1133fbf41d409b5555c86c344f83f3b0
 license = "MIT"
 git = [{ path = "LICENSE", checksum = "95ced5ecf1133fbf41d409b5555c86c344f83f3b019926057ddbc07cfdcc27b3" }]
 
+[oxc_ast_visit.clarify]
+license = "MIT"
+git = [{ path = "LICENSE", checksum = "95ced5ecf1133fbf41d409b5555c86c344f83f3b019926057ddbc07cfdcc27b3" }]
+
 [oxc_data_structures.clarify]
 license = "MIT"
 git = [{ path = "LICENSE", checksum = "95ced5ecf1133fbf41d409b5555c86c344f83f3b019926057ddbc07cfdcc27b3" }]
