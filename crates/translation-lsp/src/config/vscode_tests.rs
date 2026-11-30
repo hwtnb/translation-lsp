@@ -46,13 +46,12 @@ const PROVIDER_FIELDS: [(&str, &str); 9] = [
     ("document.speed", r#""fast""#),
 ];
 
-/// Every setting of the server with its default, or `None` for one without a
-/// single default: `features.languages` and those of the provider.
-fn server_settings() -> Vec<(String, Option<Value>)> {
+/// Each server setting and the default that VS Code shows for it.
+fn server_settings() -> Vec<(String, Value)> {
     let defaults = Settings::default();
     let kib = |limit: super::limits::SizeLimit| json!(limit.bytes() / 1024);
     let limits = defaults.translation_limits;
-    let mut settings: Vec<(String, Option<Value>)> = [
+    let mut settings: Vec<(String, Value)> = [
         ("target_language", json!(defaults.target_language)),
         ("source_language", json!(defaults.source_language)),
         ("hover_timeout_ms", json!(defaults.hover_timeout_ms)),
@@ -127,7 +126,7 @@ fn server_settings() -> Vec<(String, Option<Value>)> {
         ("disk_cache.days", json!(defaults.disk_cache.days)),
     ]
     .into_iter()
-    .map(|(name, default)| (name.to_owned(), Some(default)))
+    .map(|(name, default)| (name.to_owned(), default))
     .collect();
     for (feature, name) in [
         (Feature::CommentHover, "comment_hover"),
@@ -138,12 +137,17 @@ fn server_settings() -> Vec<(String, Option<Value>)> {
         (Feature::CommentLens, "comment_lens"),
     ] {
         let default = json!(defaults.features.enables(feature, None));
-        settings.push((format!("features.{name}"), Some(default)));
+        settings.push((format!("features.{name}"), default));
     }
-    settings.push(("features.languages".into(), None));
-    settings.push(("provider.name".into(), None));
+    settings.push(("features.languages".into(), json!({})));
+    settings.push(("provider.name".into(), json!("")));
     for (field, _) in PROVIDER_FIELDS {
-        settings.push((format!("provider.{field}"), None));
+        let default = if field.ends_with("thinking") {
+            "auto"
+        } else {
+            ""
+        };
+        settings.push((format!("provider.{field}"), json!(default)));
     }
     settings
 }
@@ -153,24 +157,29 @@ fn server_settings() -> Vec<(String, Option<Value>)> {
 /// and the letter in lowercase.
 fn vscode_settings() -> BTreeMap<String, Value> {
     let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
-    manifest["contributes"]["configuration"]
+    let mut settings = BTreeMap::new();
+    for (name, schema) in manifest["contributes"]["configuration"]
         .as_array()
         .unwrap()
         .iter()
-        .flat_map(|group| group["properties"].as_object().unwrap().clone())
-        .filter(|(name, _)| name != SERVER_PATH)
-        .map(|(name, schema)| {
-            let name = name.strip_prefix(SECTION).unwrap();
-            let mut server = String::new();
-            for character in name.chars() {
-                if character.is_ascii_uppercase() {
-                    server.push('_');
-                }
-                server.push(character.to_ascii_lowercase());
+        .flat_map(|group| group["properties"].as_object().unwrap())
+    {
+        if name == SERVER_PATH {
+            continue;
+        }
+        let mut server = String::new();
+        for character in name.strip_prefix(SECTION).unwrap().chars() {
+            if character.is_ascii_uppercase() {
+                server.push('_');
             }
-            (server, schema)
-        })
-        .collect()
+            server.push(character.to_ascii_lowercase());
+        }
+        assert!(
+            settings.insert(server, schema.clone()).is_none(),
+            "duplicate setting: {name}"
+        );
+    }
+    settings
 }
 
 fn providers() -> BTreeMap<String, Vec<String>> {
@@ -187,14 +196,7 @@ fn every_server_setting_has_one_vs_code_setting_with_its_default() {
     );
     for (name, default) in server {
         let schema = &vscode[&name];
-        match default {
-            Some(default) => assert_eq!(schema["default"], default, "{name}"),
-            // Nothing written leaves the choice to the server.
-            None => assert!(
-                ["", "auto"].contains(&schema["default"].as_str().unwrap_or("")),
-                "{name}: {schema}"
-            ),
-        }
+        assert_eq!(schema["default"], default, "{name}");
     }
 }
 
@@ -302,7 +304,13 @@ fn the_extension_starts_the_server_only_for_languages_it_reads() {
         .as_array()
         .unwrap()
         .iter()
-        .filter_map(|event| event.as_str().unwrap().strip_prefix("onLanguage:"))
+        .map(|event| {
+            event
+                .as_str()
+                .unwrap()
+                .strip_prefix("onLanguage:")
+                .unwrap_or_else(|| panic!("unexpected activation event: {event}"))
+        })
         .collect();
     let unique: BTreeSet<_> = languages.iter().copied().collect();
     assert_eq!(unique.len(), languages.len());

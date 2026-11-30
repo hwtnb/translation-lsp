@@ -119,11 +119,18 @@ test("the notices list the packages by name before their license texts", () => {
       files: [{ name: "LICENSE.md", text: "MIT text" }],
     },
   ]);
-  expect(
-    text.indexOf("a 1.0.0\n  License: MIT\n  Source: https://example.com/a.tgz\n"),
-  ).toBeLessThan(text.indexOf("b 2.0.0\n  License: ISC\n"));
-  expect(text.indexOf("a 1.0.0: LICENSE.md\n\nMIT text\n")).toBeLessThan(
-    text.indexOf("b 2.0.0: LICENSE\n\nISC text\n"),
-  );
+  const entries = [
+    "a 1.0.0\n  License: MIT\n  Source: https://example.com/a.tgz\n",
+    "b 2.0.0\n  License: ISC\n  Source: https://example.com/b.tgz\n",
+    "a 1.0.0: LICENSE.md\n\nMIT text\n",
+    "b 2.0.0: LICENSE\n\nISC text\n",
+  ];
+  let previous = -1;
+  for (const entry of entries) {
+    const position = text.indexOf(entry);
+    expect(position, entry).toBeGreaterThan(previous);
+    expect(text.lastIndexOf(entry), entry).toBe(position);
+    previous = position;
+  }
   expect(text.endsWith("ISC text\n")).toBe(true);
 });

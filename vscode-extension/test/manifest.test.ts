@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { parseSync, Visitor } from "rolldown/utils";
 import { expect, test } from "vitest";
 import manifest from "../package.json";
 import english from "../package.nls.json";
@@ -36,16 +37,40 @@ test("every localized key of the manifest is in both languages, and no other", (
 });
 
 test("every text of the extension has a Japanese translation, and no other", () => {
-  const source = fs
-    .readdirSync(path.join(root, "src"))
-    .filter((file) => file.endsWith(".ts"))
-    .map((file) => fs.readFileSync(path.join(root, "src", file), "utf8"))
-    .join("\n");
-  const texts = new Set(
-    [...source.matchAll(/l10n\.t\(\s*"((?:[^"\\]|\\.)*)"/g)].map((match) =>
-      JSON.parse(`"${match[1]}"`),
-    ),
-  );
+  const texts = new Set<string>();
+  const directory = path.join(root, "src");
+  for (const file of fs.readdirSync(directory, { recursive: true, encoding: "utf8" })) {
+    if (!file.endsWith(".ts")) {
+      continue;
+    }
+    const source = fs.readFileSync(path.join(directory, file), "utf8");
+    const parsed = parseSync(file, source);
+    expect(parsed.errors, file).toHaveLength(0);
+    new Visitor({
+      CallExpression({ callee, arguments: args }) {
+        if (
+          callee.type !== "MemberExpression" ||
+          callee.property.type !== "Identifier" ||
+          callee.property.name !== "t"
+        ) {
+          return;
+        }
+        const owner = callee.object;
+        if (
+          owner.type !== "MemberExpression" ||
+          owner.property.type !== "Identifier" ||
+          owner.property.name !== "l10n"
+        ) {
+          return;
+        }
+        const key = args[0];
+        if (key?.type !== "Literal" || typeof key.value !== "string") {
+          throw new Error(`${file}: l10n.t needs a literal key for the Japanese bundle`);
+        }
+        texts.add(key.value);
+      },
+    }).visit(parsed.program);
+  }
   expect(texts.size).toBeGreaterThan(0);
   expect(new Set(Object.keys(bundle))).toStrictEqual(texts);
 });
