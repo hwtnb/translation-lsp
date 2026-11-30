@@ -1,3 +1,7 @@
 # Retry only if the remote service
 # reports a temporary failure.
 retry_count = 3
+note = """
+# This text is part of a string.
+"""
+delay = 2 # Wait this long before the next attempt.
