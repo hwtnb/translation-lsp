@@ -491,7 +491,7 @@ mod tests {
     use crate::store::Identity;
 
     #[test]
-    fn a_canceled_lookup_reads_nothing_more() {
+    fn a_lookup_canceled_before_it_starts_reads_no_candidates() {
         let store = Store::new(
             &Settings::default(),
             Identity::new("test"),

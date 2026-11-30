@@ -133,7 +133,9 @@ npm run package
 
 `test` uses Vitest to check the settings the extension sends, localized text, translation comment author names, how the extension finds, starts, and stops the server, and the license notices described below. These tests run without VS Code. `package` builds the extension with Rolldown, writes its license notices, and writes `translation-lsp.vsix`. That package is for development and holds no server; the packages of a release are described under [Packages of a release](#packages-of-a-release).
 
-The settings of the extension are listed in `package.json`, and the settings that each provider takes in `src/providers.json`. The server's tests read both: every server setting must have one VS Code setting with the server's default, and each provider must accept the settings of its row and refuse the others. They also check that `activationEvents` matches every language in `zed-extension/extension.toml` plus the mapped VS Code language IDs below.
+The settings of the extension are listed in `package.json`, and the settings that each provider takes in `src/providers.json`. The server's tests read both files and require exactly one VS Code setting for each server setting. The tests compare defaults, including the empty object for language overrides and the empty string or `auto` that leaves a provider setting to the server.
+
+Each provider must accept the settings in its row and refuse the others. The tests also check that `activationEvents` matches every language in `zed-extension/extension.toml` plus the mapped VS Code language IDs below.
 
 To check the extension in VS Code, start VS Code with a user data directory and an extensions directory of their own, so that your usual settings and extensions stay apart:
 

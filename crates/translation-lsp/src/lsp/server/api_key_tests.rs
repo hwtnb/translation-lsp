@@ -138,7 +138,7 @@ fn each_provider_declares_its_name_and_key_commands() {
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn openai_api_offers_only_its_key_menu_until_a_key_is_saved() {
+async fn openai_api_offers_only_its_key_menu_without_a_saved_key() {
     let keys = KeyDirectory::new();
     let (mut server, _connection, _client, _completions) = server(OpenAiApiProvider::synthetic(
         "http://127.0.0.1:9/v1".into(),

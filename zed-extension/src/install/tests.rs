@@ -19,7 +19,7 @@ fn root() -> Staging {
 }
 
 #[test]
-fn downloads_the_matching_version_and_platform() {
+fn download_url_matches_the_version_and_platform() {
     for (os, suffix) in [
         (Os::Mac, "apple-darwin.tar.gz"),
         (Os::Linux, "unknown-linux-gnu.tar.gz"),

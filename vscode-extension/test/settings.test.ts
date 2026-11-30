@@ -223,7 +223,7 @@ test("the server path must be the absolute path of a file", () => {
   }
 });
 
-test("the server of the setting is started whenever the setting holds a value", () => {
+test("a configured server path takes precedence over the bundled executable", () => {
   const extension = fs.mkdtempSync(path.join(os.tmpdir(), "translation-lsp-extension-"));
   try {
     const bundled = path.join(extension, "server", nameServerExecutable(process.platform));
