@@ -65,9 +65,11 @@ relative to the repository root.
   field, variant, or constant, as a doc comment (`///`, or `//!` for a module).
   Keep `//` for reasons about particular lines and for a comment that covers
   several items, such as the `cfg` variants of one item.
-- Follow `.editorconfig` and rustfmt. Keep UI labels in English independently of
-  the translation target language. Update the affected pages in both languages
-  for user-facing changes.
+- Follow `.editorconfig` and rustfmt. Keep the server's menus, CodeLenses, and
+  messages in English regardless of the translation target language. Localize
+  the VS Code extension's own UI in English and Japanese using the VS Code
+  display language. Update the affected pages in both languages for user-facing
+  changes.
 - Use `major.minor` Cargo compatibility ranges and track `Cargo.lock`. Any exact
   pin needs a documented compatibility reason. Keep Oxc crates on the same release
   line; consult the Unicode compatibility note in `docs/development/README.md`
