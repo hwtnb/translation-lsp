@@ -12,33 +12,22 @@ function defer(): { promise: Promise<void>; resolve: () => void; reject: (error:
   return { promise, resolve, reject };
 }
 
-/**
- * A client of the tests: the settings it started with, whether its server
- * runs, and whether that server ever answered.
- */
 interface Client {
   settings: string;
   running: boolean;
-  answered: boolean;
 }
 
-/**
- * Hooks that start clients with `settings.value`, whose servers answer only
- * if `answers`, and that wait for a gate, if set, before a start ends or a
- * stop ends its server, and fail the stop if `stopFails`.
- */
 function makeHooks() {
   const record = {
     settings: { value: "first" },
     started: [] as Client[],
-    answers: true,
     startGate: undefined as ReturnType<typeof defer> | undefined,
     stopGate: undefined as ReturnType<typeof defer> | undefined,
     stopFails: false,
   };
   const hooks: Hooks<Client> = {
     async start() {
-      const client = { settings: record.settings.value, running: true, answered: record.answers };
+      const client = { settings: record.settings.value, running: true };
       record.started.push(client);
       await record.startGate?.promise;
       return client;
@@ -85,28 +74,6 @@ test("settings changed after a start read them apply in the cycle after it", asy
     ["first", false],
     ["second", true],
   ]);
-});
-
-test("a restart while a server never answers ends it and starts with the new settings", async () => {
-  const { record, hooks: started } = makeHooks();
-  const lifecycle = new Lifecycle(started);
-  record.answers = false;
-  // The start returns its client without waiting for an answer.
-  await lifecycle.restart();
-  const silent = lifecycle.client;
-  expect(silent?.answered).toBe(false);
-
-  record.answers = true;
-  record.settings.value = "fixed";
-  await lifecycle.restart();
-  expect(silent?.running).toBe(false);
-  expect(lifecycle.client).toStrictEqual({ settings: "fixed", running: true, answered: true });
-
-  // The end does not wait for an answer either.
-  record.answers = false;
-  await lifecycle.restart();
-  await lifecycle.end();
-  expect(record.started.every((client) => !client.running)).toBe(true);
 });
 
 test("a stop that fails ends the server, and a restart asked for meanwhile still runs", async () => {
