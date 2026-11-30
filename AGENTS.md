@@ -54,7 +54,7 @@ relative to the repository root.
   every crate. Where a task cannot be done without it, report that before
   writing it. An accepted exception is allowed at the item that needs it, with
   `#[allow(unsafe_code, reason = "…")]`, and each `unsafe` block states what it
-  relies on. The only exception is the pseudo-terminal helper code in
+  relies on. The only exception is the terminal setup and control in
   `crates/translation-lsp/tests/key_command.rs`.
 - Keep providers replaceable through `TranslationProvider` and generic static
   dispatch. Put provider-specific behavior under `src/providers/`.

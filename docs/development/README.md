@@ -267,12 +267,12 @@ cargo run -p xtask --locked -- check-notices
 Tests do not call the real APIs or read the credential directory of the user. HTTP/OIDC fixtures use synthetic credentials and do not require a ChatGPT account or an API key.
 
 - The tests that start the language server as a process start only the mock provider or no provider. They give it a home directory of their own, which on macOS and Linux holds the folder of [`disk_cache`](../configuration.md#disk-cache).
-- Windows takes the `disk_cache` folder from the OS and not from the environment, so these tests would use the cache folder of the user who runs them there. Those that turn `disk_cache` on run on macOS and Linux only. None of these tests confirms `Delete all cached translations`; they decline it. The unit tests of the server that agree to it give the server a directory of their own, or none.
+- Windows takes the `disk_cache` folder from the OS and not from the environment, so these tests would use the cache folder of the user who runs them there. Tests that turn on `disk_cache` or confirm `Delete all cached translations` run only on macOS and Linux. Confirming deletion clears saved translations even when `disk_cache` is off. The unit tests of the server that agree to it give the server a directory of their own, or none.
 - The tests of the providers that read credentials use directories of their own. The tests of stored translations pass the server a directory of their own.
 
-The same executable run with `anthropic-key`, `deepl-key`, or `api-key` and the address of a service asks for an API key in a terminal and saves it instead of serving an editor. The tests that run it that way give it a home directory of their own and a pseudo-terminal. They run on macOS and Linux only, because Windows takes the credential directory from the OS and not from the environment.
+The same executable run with `anthropic-key`, `deepl-key`, or `api-key` and the address of a service asks for an API key in a terminal and saves it instead of serving an editor. These tests use their own home directory. Interactive cases use a pseudo-terminal. Other cases check errors for a missing terminal or invalid arguments. They run on macOS and Linux only, because Windows takes the credential directory from the OS and not from the environment.
 
-The workspace lint `unsafe_code` denies `unsafe` code in every crate. The helper code of the pseudo-terminal tests is the only exception, allowed at the functions that need it with the reason for each.
+The workspace lint `unsafe_code` denies `unsafe` code in every crate. Only the key command tests use `unsafe`, to manage pseudo-terminals and to start a child without a controlling terminal. Each function that needs it gives the reason.
 
 ## Provider limits
 

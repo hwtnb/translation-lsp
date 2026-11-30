@@ -6369,6 +6369,7 @@ fn a_symbol_hover_in_progress_ends_with_the_server() {
     client.finish_exit(false);
 }
 
+#[cfg(not(windows))]
 #[test]
 fn deleting_every_translation_forgets_descriptions_and_deleting_those_of_a_document_does_not() {
     let mut client = symbol_client(&[], json!({}));
