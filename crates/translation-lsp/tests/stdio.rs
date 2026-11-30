@@ -854,6 +854,59 @@ fn disk_cache_answers_hover_after_a_restart_without_a_request() {
     }
 }
 
+#[cfg(not(windows))]
+#[test]
+fn settings_can_clear_saved_translations_after_disk_cache_is_turned_off() {
+    const ON: &str =
+        "Automatic translation: On  \n(comment Hover and automatic selection translation)";
+    const DELETE_ALL: &str = "Delete all cached translations";
+    let uri = "file:///restart.rs";
+    let home = Home::new();
+    let options = json!({"disk_cache": {"enabled": true}});
+    let mut client = Client::configured_in(&[], false, false, options, false, home.clone());
+    client.open(uri, "rust", COMMENT_DOCUMENT, 1);
+    let range = range_for(COMMENT_DOCUMENT, COMMENT);
+    assert_preview(
+        &client.hover(uri, range["start"].clone()),
+        COMMENT,
+        COMMENT_JA,
+        &range,
+    );
+    client.finish(true);
+    let saved = fs::read_dir(home.translations())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+
+    for answer in [Value::Null, json!({"title": "Delete"})] {
+        let mut client = Client::configured_in(
+            &["--mock-log-requests"],
+            false,
+            false,
+            json!({"disk_cache": {"enabled": false}}),
+            false,
+            home.clone(),
+        );
+        client.open(uri, "rust", COMMENT_DOCUMENT, 1);
+        let settings = lenses(&mut client, uri)[1]["command"].clone();
+        choose_in_menu(
+            &mut client,
+            &settings,
+            ON,
+            ["Turn off automatic translation", DELETE_ALL],
+            DELETE_ALL,
+        );
+        let confirm = client.prompt();
+        assert_eq!(confirm.params["actions"], json!([{"title": "Delete"}]));
+        let canceled = answer.is_null();
+        client.send(Response::new_ok(confirm.id, answer).into());
+        client.finish(true);
+        assert_eq!(saved.is_file(), canceled);
+    }
+}
+
 /// With `disk_cache`, a server started again shows the translation of a
 /// comment it translated before in the comment's CodeLens before Hover asks,
 /// without a request: the second server fails every request it sends.
@@ -1514,7 +1567,11 @@ fn the_settings_code_lens_turns_automatic_translation_off_and_on_and_opens_zed_s
         &mut client,
         &settings,
         ON,
-        ["Turn off automatic translation", "Open Zed settings file"],
+        [
+            "Turn off automatic translation",
+            "Open Zed settings file",
+            "Delete all cached translations",
+        ],
         "Turn off automatic translation",
     );
     let error = client.receive(hover, TIMEOUT).unwrap_err();
@@ -1529,7 +1586,11 @@ fn the_settings_code_lens_turns_automatic_translation_off_and_on_and_opens_zed_s
         &mut client,
         &settings,
         OFF,
-        ["Turn on automatic translation", "Open Zed settings file"],
+        [
+            "Turn on automatic translation",
+            "Open Zed settings file",
+            "Delete all cached translations",
+        ],
         "Turn on automatic translation",
     );
     let range = range_for(COMMENT_DOCUMENT, COMMENT);
@@ -5550,7 +5611,11 @@ fn a_client_that_names_open_settings_opens_its_own_settings_and_reads_no_zed() {
         &mut client,
         &menu,
         "Automatic translation: On (comment Hover, symbol Hover, and automatic selection translation)",
-        ["Turn off automatic translation", "Open settings"],
+        [
+            "Turn off automatic translation",
+            "Open settings",
+            "Delete all cached translations",
+        ],
         "1",
     );
     let request = client.settings_request();

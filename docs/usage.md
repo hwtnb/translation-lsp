@@ -147,7 +147,7 @@ In VS Code, the opened text shows about the first 100,000 characters, while `Cop
 
 `Translate in tab` translates the whole document as `Translate document to … and open in tab` does, when a provider is ready and `document_action` is on. The account menu item is the provider's account menu, such as `ChatGPT account…`. The final item opens settings: `Zed settings` opens Zed's settings file, and `Settings` in VS Code opens the extension's settings.
 
-`Settings` on a comment opens a menu with `Turn off automatic translation` or `Turn on automatic translation`, the account menu, and `Open Zed settings file` (Zed) or `Open settings` (VS Code). It also offers `Delete translations of this document` and `Delete all cached translations` when there is something to delete, as described under [Deleting cached translations](#deleting-cached-translations).
+`Settings` on a comment opens a menu with `Turn off automatic translation` or `Turn on automatic translation`, the account menu, and `Open Zed settings file` (Zed) or `Open settings` (VS Code). This menu always offers `Delete all cached translations`. It also offers `Delete translations of this document` under the conditions in [Deleting cached translations](#deleting-cached-translations).
 
 In Zed, `Settings` and provider account menus open as cards. In VS Code, they open as a titled list at the top of the window.
 

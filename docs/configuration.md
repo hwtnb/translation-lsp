@@ -278,7 +278,7 @@ Each file holds one translation, one part of a translation sent in parts, one di
 
 The server cleans the folder after it starts and then every six hours, apart from translation requests. It removes translations not used for longer than `days`, then the least recently used ones while the rest take more than 64 MiB; the 64 MiB limit is fixed. A translation is used when a request finds it, in memory or on disk. Files of other names in the folder stay.
 
-Turning `disk_cache` off leaves the files in place. To remove them, choose `Delete all cached translations`, which removes every translation in the folder, including those of other providers and models, even with `disk_cache` off, or remove the folder.
+Turning `disk_cache` off leaves the files in place. Even after restarting with it off, you can open `Settings` on a code comment and choose `Delete all cached translations`. Confirm with `Delete` to remove every saved translation, including those of other providers and models. You can also remove the folder yourself.
 
 With `disk_cache` on, the other deletion commands also remove the files of what they delete. With it off, the files stay. A comment and a symbol Hover that send the same text share a file, so deleting translations of a document can remove a file used by symbol Hover. See [Deleting cached translations](usage.md#deleting-cached-translations).
 

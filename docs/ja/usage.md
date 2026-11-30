@@ -147,7 +147,7 @@ VS Codeで行の下に開く文はおよそ最初の100,000文字までを表示
 
 `Translate in tab` は、プロバイダーが使える状態で `document_action` が有効なときに、文書全体を翻訳します。アカウントメニューの項目は、`ChatGPT account…` などのプロバイダーのアカウントメニューです。末尾の項目は設定を開き、Zedの `Zed settings` はZedの設定ファイルを、VS Codeの `Settings` は拡張の設定を開きます。
 
-コメントの `Settings` はメニューを開き、`Turn off automatic translation` または `Turn on automatic translation`、アカウントメニュー、Zedでは `Open Zed settings file`（VS Codeでは `Open settings`）を表示します。削除するものがあれば、`Delete translations of this document` と `Delete all cached translations` も表示します。条件は[キャッシュされた訳文の削除](#キャッシュされた訳文の削除)で説明します。
+コメントの `Settings` はメニューを開き、`Turn off automatic translation` または `Turn on automatic translation`、アカウントメニュー、Zedでは `Open Zed settings file`（VS Codeでは `Open settings`）を表示します。このメニューには常に `Delete all cached translations` が表示されます。`Delete translations of this document` の表示条件は[キャッシュされた訳文の削除](#キャッシュされた訳文の削除)で説明します。
 
 Zedでは、`Settings` やプロバイダーのアカウントメニューはカードで開きます。VS Codeでは、ウィンドウの上部に題名付きの一覧で開きます。
 

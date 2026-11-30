@@ -83,10 +83,7 @@ impl<P: TranslationProvider> Server<P> {
                     ServerCommand::DeleteDocumentTranslations(uri.clone()),
                 )
             }))
-            .chain(
-                (!self.cache.is_empty() || self.has_stored())
-                    .then_some((DELETE_ALL, ServerCommand::DeleteAllTranslations)),
-            )
+            .chain([(DELETE_ALL, ServerCommand::DeleteAllTranslations)])
             .map(|(title, command)| command.command(title.into()))
             .collect()
     }

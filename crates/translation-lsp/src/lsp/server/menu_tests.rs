@@ -558,7 +558,8 @@ fn a_client_that_names_choose_picks_a_menu_choice_by_its_id() {
             "message": "Automatic translation: On (comment Hover, symbol Hover, and automatic selection translation)",
             "choices": [
                 {"id": "0", "title": TURN_OFF},
-                {"id": "1", "title": OPEN_SETTINGS}
+                {"id": "1", "title": OPEN_SETTINGS},
+                {"id": "2", "title": menu::DELETE_ALL}
             ]
         })
     );
