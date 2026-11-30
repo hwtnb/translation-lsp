@@ -103,14 +103,9 @@ pub(super) fn after_decoding(settings: &Settings) -> Result<(), ConfigError> {
             check_base_url(base_url)?;
             check_model("provider.model", model)?;
         }
-        ProviderSettings::Chatgpt {
-            model, document, ..
-        }
-        | ProviderSettings::OpenAiApi {
-            model, document, ..
-        } => {
-            check_model("provider.model", model)?;
-            if let Some(document) = document {
+        ProviderSettings::Chatgpt(options) | ProviderSettings::OpenAiApi(options) => {
+            check_model("provider.model", &options.model)?;
+            if let Some(document) = &options.document {
                 check_model("provider.document.model", &document.model)?;
             }
         }

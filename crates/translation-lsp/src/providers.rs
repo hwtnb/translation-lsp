@@ -25,7 +25,10 @@ use std::{fmt::Debug, future::Future};
 
 use error::Error;
 
-use crate::store::Identity;
+use crate::{
+    config::{OpenAiModel, OpenAiSettings},
+    store::Identity,
+};
 
 pub(crate) trait Interaction {
     /// Opens a page outside the editor, such as in the browser.
@@ -180,6 +183,19 @@ impl<T> OutputOptions<T> {
         } else {
             Output::Range
         }
+    }
+}
+
+impl From<OpenAiSettings> for OutputOptions<OpenAiModel> {
+    fn from(settings: OpenAiSettings) -> Self {
+        Self::new(
+            OpenAiModel {
+                model: settings.model,
+                effort: settings.effort,
+                speed: settings.speed,
+            },
+            settings.document,
+        )
     }
 }
 

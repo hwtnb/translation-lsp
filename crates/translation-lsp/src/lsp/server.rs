@@ -60,8 +60,7 @@ use tokio::sync::watch;
 use crate::providers::mock::MockContext;
 use crate::{
     config::{
-        AnthropicModel, CompatibleModel, OpenAiModel, ProviderSettings, Settings,
-        features::Feature, language,
+        AnthropicModel, CompatibleModel, ProviderSettings, Settings, features::Feature, language,
     },
     language::Language,
     providers::{
@@ -244,9 +243,9 @@ fn serve(
     let initialized = match settings.provider {
         ProviderSettings::Unset => capabilities::<UnsetProvider>(),
         ProviderSettings::Mock {} => capabilities::<MockProvider>(),
-        ProviderSettings::Chatgpt { .. } => capabilities::<ChatGptProvider>(),
+        ProviderSettings::Chatgpt(_) => capabilities::<ChatGptProvider>(),
         ProviderSettings::Anthropic { .. } => capabilities::<AnthropicProvider>(),
-        ProviderSettings::OpenAiApi { .. } => capabilities::<OpenAiApiProvider>(),
+        ProviderSettings::OpenAiApi(_) => capabilities::<OpenAiApiProvider>(),
         ProviderSettings::OpenAiCompatible { .. } => capabilities::<CompatibleProvider>(),
         ProviderSettings::DeepL {} => capabilities::<DeepLProvider>(),
         ProviderSettings::GoogleTranslate {} => capabilities::<GoogleProvider>(),
@@ -271,21 +270,9 @@ fn serve(
                 cache_directory,
             )
         }
-        ProviderSettings::Chatgpt {
-            model,
-            effort,
-            speed,
-            document,
-        } => {
+        ProviderSettings::Chatgpt(options) => {
             let provider = ChatGptProvider::new(
-                OutputOptions::new(
-                    OpenAiModel {
-                        model,
-                        effort,
-                        speed,
-                    },
-                    document,
-                ),
+                options.into(),
                 settings.source_language.clone(),
                 settings.translation_limits.output_kib,
             )?;
@@ -314,21 +301,9 @@ fn serve(
             )?;
             serve_initialized(connection, settings, ui, provider, cache_directory)
         }
-        ProviderSettings::OpenAiApi {
-            model,
-            effort,
-            speed,
-            document,
-        } => {
+        ProviderSettings::OpenAiApi(options) => {
             let provider = OpenAiApiProvider::new(
-                OutputOptions::new(
-                    OpenAiModel {
-                        model,
-                        effort,
-                        speed,
-                    },
-                    document,
-                ),
+                options.into(),
                 settings.source_language.clone(),
                 settings.translation_limits.output_kib,
                 key_directory,

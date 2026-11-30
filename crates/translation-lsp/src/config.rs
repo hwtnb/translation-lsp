@@ -44,16 +44,7 @@ pub(crate) enum ProviderSettings {
     #[serde(skip_deserializing)]
     Unset,
     Mock {},
-    Chatgpt {
-        #[serde(default = "default_openai_model")]
-        model: String,
-        #[serde(default)]
-        effort: ReasoningEffort,
-        #[serde(default, deserialize_with = "explicit")]
-        speed: Option<OpenAiSpeed>,
-        #[serde(default, deserialize_with = "explicit")]
-        document: Option<OpenAiModel>,
-    },
+    Chatgpt(OpenAiSettings),
     /// Also named `anthropic`, its name in v0.2.0.
     #[serde(rename = "anthropic_api", alias = "anthropic")]
     Anthropic {
@@ -70,16 +61,7 @@ pub(crate) enum ProviderSettings {
         document: Option<AnthropicModel>,
     },
     #[serde(rename = "openai_api")]
-    OpenAiApi {
-        #[serde(default = "default_openai_model")]
-        model: String,
-        #[serde(default)]
-        effort: ReasoningEffort,
-        #[serde(default, deserialize_with = "explicit")]
-        speed: Option<OpenAiSpeed>,
-        #[serde(default, deserialize_with = "explicit")]
-        document: Option<OpenAiModel>,
-    },
+    OpenAiApi(OpenAiSettings),
     #[serde(rename = "openai_compatible")]
     OpenAiCompatible {
         base_url: String,
@@ -105,6 +87,20 @@ pub(crate) enum ProviderSettings {
         base_url: String,
         model: String,
     },
+}
+
+/// Model settings shared by the ChatGPT and OpenAI API providers.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct OpenAiSettings {
+    #[serde(default = "default_openai_model")]
+    pub model: String,
+    #[serde(default)]
+    pub effort: ReasoningEffort,
+    #[serde(default, deserialize_with = "explicit")]
+    pub speed: Option<OpenAiSpeed>,
+    #[serde(default, deserialize_with = "explicit")]
+    pub document: Option<OpenAiModel>,
 }
 
 /// The model and options that one output sends. `provider.document` is one of
@@ -154,9 +150,8 @@ impl ProviderSettings {
             | Self::DeepL {}
             | Self::GoogleTranslate {}
             | Self::PlamoTranslate { .. } => false,
-            Self::Chatgpt { document, .. } => document.is_some(),
+            Self::Chatgpt(options) | Self::OpenAiApi(options) => options.document.is_some(),
             Self::Anthropic { document, .. } => document.is_some(),
-            Self::OpenAiApi { document, .. } => document.is_some(),
             Self::OpenAiCompatible { document, .. } => document.is_some(),
         }
     }

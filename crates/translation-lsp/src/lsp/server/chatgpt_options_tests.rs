@@ -12,13 +12,7 @@ const TAB_MODEL: &str = "synthetic-tab-model";
 /// the field.
 async fn sent(provider: Value) -> (Value, Value) {
     let settings = Settings::from_options(Some(json!({"provider": provider}))).unwrap();
-    let ProviderSettings::Chatgpt {
-        model,
-        effort,
-        speed,
-        document,
-    } = settings.provider
-    else {
+    let ProviderSettings::Chatgpt(options) = settings.provider else {
         panic!("Expected ChatGPT settings")
     };
     let fixture = Fixture::new().await;
@@ -29,14 +23,7 @@ async fn sent(provider: Value) -> (Value, Value) {
         format!("{}/v1", fixture.base),
         "replaced-by-the-settings".into(),
     )
-    .with_options(OutputOptions::new(
-        OpenAiModel {
-            model,
-            effort,
-            speed,
-        },
-        document,
-    ));
+    .with_options(options.into());
     let context = provider.context().unwrap();
     for output in [Output::Range, Output::Document] {
         provider

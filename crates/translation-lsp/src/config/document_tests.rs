@@ -118,12 +118,12 @@ fn document_settings_take_their_own_defaults_and_inherit_nothing() {
         ),
     ] {
         let settings = chatgpt(fields.clone()).unwrap();
-        let ProviderSettings::Chatgpt {
+        let ProviderSettings::Chatgpt(OpenAiSettings {
             model,
             effort,
             document: tab,
             ..
-        } = settings.provider.clone()
+        }) = settings.provider.clone()
         else {
             panic!("Expected ChatGPT settings")
         };
@@ -161,12 +161,12 @@ fn speeds(name: &str, fields: Value) -> (Option<Value>, Option<Option<Value>>) {
         speed.map(|speed| json!(speed))
     }
     match provider(name, fields).unwrap().provider {
-        ProviderSettings::Chatgpt {
+        ProviderSettings::Chatgpt(OpenAiSettings {
             speed, document, ..
-        }
-        | ProviderSettings::OpenAiApi {
+        })
+        | ProviderSettings::OpenAiApi(OpenAiSettings {
             speed, document, ..
-        } => (value(speed), document.map(|tab| value(tab.speed))),
+        }) => (value(speed), document.map(|tab| value(tab.speed))),
         ProviderSettings::Anthropic {
             speed, document, ..
         } => (value(speed), document.map(|tab| value(tab.speed))),

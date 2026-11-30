@@ -264,10 +264,10 @@ fn an_omitted_provider_is_unset_and_explicit_settings_are_validated() {
         }))).unwrap();
     assert!(matches!(
         settings.provider,
-        ProviderSettings::Chatgpt {
+        ProviderSettings::Chatgpt(OpenAiSettings {
             effort: ReasoningEffort::Medium,
             ..
-        }
+        })
     ));
     for invalid in [
         json!({"provider":{"name":"chatgpt","model":" "}}),
@@ -401,10 +401,10 @@ fn anthropic_settings_default_to_light_haiku_and_name_rejected_values() {
         })))
         .unwrap()
         .provider,
-        ProviderSettings::Chatgpt {
+        ProviderSettings::Chatgpt(OpenAiSettings {
             effort: ReasoningEffort::None,
             ..
-        }
+        })
     ));
     assert!(matches!(
         Settings::from_options(Some(json!({"provider": {"name": "mock"}})))
@@ -416,12 +416,12 @@ fn anthropic_settings_default_to_light_haiku_and_name_rejected_values() {
 
 #[test]
 fn chatgpt_settings_default_to_light_luna_and_take_no_reasoning_effort() {
-    let ProviderSettings::Chatgpt {
+    let ProviderSettings::Chatgpt(OpenAiSettings {
         model,
         effort,
         speed,
         document,
-    } = Settings::from_options(Some(json!({"provider": {"name": "chatgpt"}})))
+    }) = Settings::from_options(Some(json!({"provider": {"name": "chatgpt"}})))
         .unwrap()
         .provider
     else {
@@ -663,12 +663,12 @@ fn timing_options_accept_inclusive_bounds_and_reject_wrong_types_and_names() {
 
 #[test]
 fn openai_api_settings_default_like_chatgpt_and_take_no_endpoint() {
-    let ProviderSettings::OpenAiApi {
+    let ProviderSettings::OpenAiApi(OpenAiSettings {
         model,
         effort,
         speed,
         document,
-    } = Settings::from_options(Some(json!({"provider": {"name": "openai_api"}})))
+    }) = Settings::from_options(Some(json!({"provider": {"name": "openai_api"}})))
         .unwrap()
         .provider
     else {
