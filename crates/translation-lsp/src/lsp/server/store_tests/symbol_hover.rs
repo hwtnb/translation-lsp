@@ -35,6 +35,20 @@ impl Editor {
         (id, answer)
     }
 
+    /// The replies already sent, including simultaneous Hovers in either order.
+    fn replies(&self) -> HashMap<RequestId, Value> {
+        self.client
+            .receiver
+            .try_iter()
+            .filter_map(|message| match message {
+                Message::Response(response) => {
+                    Some((response.id, response.response_result.unwrap()))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
     /// The Hover of `contents` once its translations complete.
     fn symbol(&mut self, uri: &Uri, contents: &[&str]) -> Value {
         let (id, answer) = self.ask(uri, contents);
@@ -147,12 +161,37 @@ fn a_translation_for_another_account_is_shown_to_no_one() {
 }
 
 #[test]
+fn a_completed_comment_does_not_supply_a_symbol_translation_of_the_same_text() {
+    let (provider, mut editor, uri) = editor(json!({}));
+    assert!(!editor.hover(&uri, FIRST).is_null());
+    provider.record().suffix = " (symbol)".into();
+    let symbol = editor.symbol(&uri, &["Alpha comment."]);
+    assert!(value(&symbol).ends_with("訳: Alpha comment. (symbol)"));
+    assert_eq!(provider.sent(), ["Alpha comment."; 2]);
+}
+
+#[test]
 fn work_on_a_comment_is_not_joined_by_a_description_of_the_same_text() {
     let (provider, mut editor, uri) = editor(json!({}));
-    let comment = editor.hover(&uri, Position::new(0, 4));
-    let symbol = editor.symbol(&uri, &["Alpha comment."]);
-    assert!(value(&comment).ends_with("訳\\: Alpha comment\\."));
-    assert!(value(&symbol).ends_with("訳: Alpha comment."));
+    provider.record().barrier = Some(Arc::new(Barrier::new(2)));
+    let comment_id = editor.id();
+    let params = parse(json!({"textDocument": {"uri": uri}, "position": FIRST})).unwrap();
+    assert!(
+        editor
+            .server
+            .hover(comment_id.clone(), params)
+            .unwrap()
+            .is_none()
+    );
+    let (symbol_id, answer) = editor.ask(&uri, &["Alpha comment."]);
+    assert!(answer.is_none());
+    editor.finish_next();
+    editor.finish_next();
+    let replies = editor.replies();
+    let comment = &replies[&comment_id];
+    let symbol = &replies[&symbol_id];
+    assert!(value(comment).ends_with("訳\\: Alpha comment\\."));
+    assert!(value(symbol).ends_with("訳: Alpha comment."));
     assert!(symbol.get("range").is_none());
     assert_eq!(provider.sent(), ["Alpha comment."; 2]);
     // Nothing of it is found by position.
@@ -321,8 +360,25 @@ fn symbol_failures_outlive_eviction_of_the_translation_cache() {
         assert!(editor.symbol(&uri, &[text]).is_null());
     }
     provider.record().fail = None;
+    for text in [
+        "First success.",
+        "First success.",
+        "Second success.",
+        "First success.",
+    ] {
+        assert!(!editor.symbol(&uri, &[text]).is_null());
+    }
     assert!(editor.symbol(&uri, &["Alpha text."]).is_null());
-    assert_eq!(provider.sent(), ["Alpha text.", "Beta text."]);
+    assert_eq!(
+        provider.sent(),
+        [
+            "Alpha text.",
+            "Beta text.",
+            "First success.",
+            "Second success.",
+            "First success."
+        ]
+    );
 }
 
 #[test]
@@ -537,7 +593,8 @@ fn a_disk_miss_does_not_renew_a_passages_failure() {
 
 #[test]
 fn a_second_hover_joins_a_deferred_passage() {
-    let options = json!({"translation_limits": {"work": {"automatic": 2}}});
+    let options =
+        json!({"hover": {"header": false}, "translation_limits": {"work": {"automatic": 2}}});
     let (provider, mut editor, uri) = editor(options);
     let (first, answer) = editor.ask(&uri, &["First.", "Shared."]);
     assert!(answer.is_none());
@@ -550,6 +607,9 @@ fn a_second_hover_joins_a_deferred_passage() {
     }
     assert!(!editor.server.scheduler.has_symbol_waiter(&first));
     assert!(!editor.server.scheduler.has_symbol_waiter(&second));
+    let replies = editor.replies();
+    assert_eq!(value(&replies[&first]), "訳: First.\n\n訳: Shared.");
+    assert_eq!(value(&replies[&second]), "訳: Shared.");
     assert_eq!(provider.sent(), ["First.", "Shared."]);
 }
 

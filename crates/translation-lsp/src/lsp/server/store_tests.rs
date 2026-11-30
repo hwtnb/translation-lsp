@@ -70,6 +70,17 @@ impl Counter {
         self.record().sent.clone()
     }
 
+    fn wait_for_sends(&self, count: usize) {
+        let until = Instant::now() + WAIT;
+        while self.record().sent.len() < count {
+            assert!(
+                Instant::now() < until,
+                "provider did not receive request {count}"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
     async fn answer(&self, text: &str) -> Result<String, ProviderError> {
         let (delay, barrier) = {
             let mut record = self.record();
@@ -310,17 +321,19 @@ impl Editor {
         self.next_id.into()
     }
 
-    /// Ends the next job that the worker finishes.
-    fn finish_next(&mut self) {
+    fn next_completion(&mut self) -> Finished<u32> {
         loop {
             match self.events.recv_timeout(WAIT).unwrap() {
                 WorkerEvent::Started(ticket) => self.server.scheduler.mark_running(ticket),
-                WorkerEvent::Finished(completion) => {
-                    self.server.finish(&self.connection, completion).unwrap();
-                    return;
-                }
+                WorkerEvent::Finished(completion) => return completion,
             }
         }
+    }
+
+    /// Ends the next job that the worker finishes.
+    fn finish_next(&mut self) {
+        let completion = self.next_completion();
+        self.server.finish(&self.connection, completion).unwrap();
     }
 
     /// The Hover over `position` once its translation completes.
@@ -661,12 +674,9 @@ fn failed_and_canceled_translations_are_not_stored() {
         .server
         .queue(id, target, PendingReply::Command { notice: false })
         .unwrap();
-    while provider.sent().len() < 2 {
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    provider.wait_for_sends(2);
     editor.execute(CANCEL_ALL_COMMAND, json!([]));
     editor.finish_next();
-    std::thread::sleep(Duration::from_millis(1200));
     assert!(editor.server.store.is_empty());
 }
 
@@ -674,6 +684,7 @@ fn failed_and_canceled_translations_are_not_stored() {
 fn timed_out_and_canceled_translations_are_kept_nowhere() {
     for cancel in [false, true] {
         let scratch = Scratch::new();
+        fs::create_dir(scratch.translations()).unwrap();
         let provider = Counter::default();
         provider.record().delay = Duration::from_millis(1500);
         let mut editor = Editor::new(
@@ -688,21 +699,31 @@ fn timed_out_and_canceled_translations_are_kept_nowhere() {
             .server
             .queue(id, target, PendingReply::Command { notice: false })
             .unwrap();
-        while provider.sent().is_empty() {
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        let ticket = editor.server.next_ticket;
+        provider.wait_for_sends(1);
         if cancel {
             editor.execute(CANCEL_ALL_COMMAND, json!([]));
         }
-        editor.finish_next();
-        // Past when the provider would have answered.
-        std::thread::sleep(Duration::from_millis(800));
+        let completion = editor.next_completion();
+        assert_eq!(completion.ticket(), ticket);
+        let error = completion.error().unwrap();
+        if cancel {
+            assert_eq!(error.kind(), ErrorKind::Cancelled);
+        } else {
+            assert_eq!(error.to_string(), "Translation timed out");
+        }
+        editor
+            .server
+            .finish(&editor.connection, completion)
+            .unwrap();
         assert!(editor.server.store.is_empty(), "cancel {cancel}");
         drop(editor);
-        let stored = fs::read_dir(scratch.translations())
-            .map(|entries| entries.count())
-            .unwrap_or_default();
-        assert_eq!(stored, 0, "cancel {cancel}");
+        assert!(
+            fs::read_dir(scratch.translations())
+                .unwrap()
+                .next()
+                .is_none()
+        );
     }
 }
 
