@@ -3,6 +3,10 @@ members = ["zed-extension", "crates/translation-lsp", "xtask"]
 default-members = ["zed-extension"]
 resolver = "3"
 
+[profile.release]
+lto = "thin"
+strip = "symbols"
+
 # `unsafe` is not written here. An exception is allowed at the item that needs
 # it, with its reason; see AGENTS.md.
 [workspace.lints.rust]
