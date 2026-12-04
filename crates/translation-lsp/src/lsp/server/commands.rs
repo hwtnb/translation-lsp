@@ -530,26 +530,40 @@ impl<P: TranslationProvider> Server<P> {
     }
 
     /// The keys of what the current text of the document sends with the
-    /// settings, each once: the whole text, for ranges and tabs, and its
-    /// parts if a tab sends it in parts, unless the text is too long to send;
-    /// and in code, each comment, translated or found in the target language.
+    /// settings, each once: translations of the whole text and of its parts
+    /// if a tab sends it in parts, and the same-language result from selecting
+    /// all of Markdown. In code, includes each comment, translated or found
+    /// in the target language.
     fn document_keys(&mut self, uri: &Uri) -> RequestResult<Vec<Key>> {
         let Some(document) = self.documents.get_mut(uri) else {
             return Ok(Vec::new());
         };
         let target = self.settings.target_language.as_str();
         let mut keys = Vec::new();
-        if let Some(text) = document.text()
-            && text.len() <= self.settings.translation_limits.input_kib.document.bytes()
-        {
-            for output in [Output::Range, Output::Document] {
-                keys.push(self.store.key(output, target, Sent::Passage(text)));
+        if let Some(text) = document.text() {
+            let limits = self.settings.translation_limits.input_kib;
+            let markdown = document.language == Some(Language::Markdown);
+            let fits_document = text.len() <= limits.document.bytes();
+            let fits_automatic_selection = markdown && text.len() <= limits.hover.bytes();
+            if fits_document || fits_automatic_selection {
+                keys.push(self.store.key(Output::Range, target, Sent::Passage(text)));
             }
-            let split = self.settings.document_split;
-            if split.enabled && document.supports_document_preview() {
-                let markdown = document.language == Some(Language::Markdown);
-                for part in sent_parts(text, markdown, split) {
-                    keys.push(self.store.key(Output::Document, target, Sent::Part(part)));
+            if fits_automatic_selection {
+                keys.push(
+                    self.store
+                        .key(Output::Range, target, Sent::SameLanguage(text)),
+                );
+            }
+            if fits_document {
+                keys.push(
+                    self.store
+                        .key(Output::Document, target, Sent::Passage(text)),
+                );
+                let split = self.settings.document_split;
+                if split.enabled && document.supports_document_preview() {
+                    for part in sent_parts(text, markdown, split) {
+                        keys.push(self.store.key(Output::Document, target, Sent::Part(part)));
+                    }
                 }
             }
         }

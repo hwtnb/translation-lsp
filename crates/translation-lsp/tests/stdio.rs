@@ -19,6 +19,10 @@ use reqwest::Url;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+#[cfg(not(windows))]
+#[path = "../src/providers/http_fixture.rs"]
+mod http_fixture;
+
 // A checkout may give the sample files CRLF line endings. The tests find text
 // in them by LF, so each sample is read with LF whatever the checkout wrote.
 macro_rules! sample {
@@ -852,6 +856,147 @@ fn disk_cache_answers_hover_after_a_restart_without_a_request() {
         }
         client.finish(true);
     }
+}
+
+/// Deleting a document after a restart forgets its whole-text translation
+/// and same-language result. Another document can still use its stored result.
+#[cfg(not(windows))]
+#[tokio::test(flavor = "current_thread")]
+async fn disk_cache_document_deletion_forgets_whole_text_same_language_and_translation() {
+    use http_fixture::{HttpFixture, Reply};
+
+    let fixture = HttpFixture::new().await;
+    tokio::task::spawn_blocking(move || {
+        let uri = "file:///whole.md";
+        let text = "確認用の文章です。";
+        let other_uri = "file:///other.txt";
+        let other_text = "The unrelated document.";
+        let range = range_for(text, text);
+        let home = Home::new();
+        let options = json!({
+            "provider": {
+                "name": "openai_compatible", "base_url": fixture.base, "model": "synthetic-range",
+                "document": {"model": "synthetic-document"}
+            },
+            "disk_cache": {"enabled": true},
+        });
+        let start = || {
+            let mut client = Client::spawn_in(&[], false, false, home.clone());
+            // The usual initialization check only allows Mock. This provider
+            // instead has the endpoint of our loopback fixture and no key.
+            let id = client.request(
+                "initialize",
+                json!({
+                    "initializationOptions": options,
+                    "capabilities": {"textDocument": {
+                        "codeAction": {"codeActionLiteralSupport": {
+                            "codeActionKind": {"valueSet": ["translation"]}
+                        }}
+                    }},
+                }),
+            );
+            let initialized = client.messages.recv_timeout(TIMEOUT).unwrap().unwrap();
+            let Message::Response(response) = initialized else {
+                panic!("Expected an initialize response: {initialized:?}");
+            };
+            assert_eq!(response.id, id);
+            assert_eq!(
+                response.response_result.unwrap()["serverInfo"]["name"],
+                "Translation LSP (OpenAI-compatible)"
+            );
+            client.notify("initialized", json!({}));
+            client
+        };
+        let reply = |content: &str| {
+            let delta = json!({"choices": [{
+                "index": 0, "delta": {"content": content}, "finish_reason": null
+            }]});
+            let stop = json!({"choices": [{
+                "index": 0, "delta": {}, "finish_reason": "stop"
+            }]});
+            fixture.reply(Reply::stream(format!(
+                "data: {delta}\n\ndata: {stop}\n\ndata: [DONE]\n\n"
+            )));
+        };
+        let same_language = "<languages>ja</languages>\n<same_language/>";
+        let cache = home.translations();
+        let wait_for_records = |expected| {
+            let deadline = Instant::now() + TIMEOUT;
+            while !fs::read_dir(&cache).is_ok_and(|files| {
+                files
+                    .map(Result::unwrap)
+                    .filter(|file| !file.file_name().to_string_lossy().starts_with('.'))
+                    .count()
+                    == expected
+            }) {
+                assert!(
+                    Instant::now() < deadline,
+                    "Expected {expected} saved results"
+                );
+                thread::sleep(Duration::from_millis(5));
+            }
+        };
+
+        let mut client = start();
+        client.open(uri, "markdown", text, 1);
+        reply(same_language);
+        client.actions(uri, range.clone());
+        wait_for_records(1);
+        assert!(client.hover(uri, range["start"].clone()).is_null());
+
+        reply("明示的に頼んだ訳文です。");
+        let action = client.action(uri, range.clone());
+        ready(&mut client, action);
+        reply("別の文書の訳文です。");
+        client.open(other_uri, "plaintext", other_text, 1);
+        let action = client.action(other_uri, range_for(other_text, other_text));
+        ready(&mut client, action);
+        client.finish(true);
+        assert_eq!(fs::read_dir(&cache).unwrap().count(), 3);
+        assert_eq!(fixture.records().len(), 3);
+
+        let mut client = start();
+        client.open(uri, "markdown", text, 1);
+        client
+            .call(
+                "workspace/executeCommand",
+                json!({
+                    "command": "translation-lsp.delete-document-translations", "arguments": [uri]
+                }),
+            )
+            .unwrap();
+        client.finish(true);
+        assert!(fixture.records().is_empty());
+        assert_eq!(
+            fs::read_dir(&cache).unwrap().count(),
+            1,
+            "Both whole-text results must be deleted"
+        );
+
+        let mut client = start();
+        client.open(uri, "markdown", text, 1);
+        reply(same_language);
+        client.actions(uri, range);
+        wait_for_records(2);
+        client.open(other_uri, "plaintext", other_text, 1);
+        let action = client.action(other_uri, range_for(other_text, other_text));
+        ready(&mut client, action);
+        client.finish(true);
+        let records = fixture.records();
+        assert_eq!(records.len(), 1);
+        let request = &records[0];
+        assert_eq!(request.path, "/chat/completions");
+        assert!(request.headers.get("authorization").is_none());
+        assert_eq!(request.body["model"], "synthetic-range");
+        assert!(
+            request.body["messages"][1]["content"]
+                .as_str()
+                .unwrap()
+                .contains(text)
+        );
+    })
+    .await
+    .unwrap();
 }
 
 #[cfg(not(windows))]

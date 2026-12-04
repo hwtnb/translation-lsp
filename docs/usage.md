@@ -195,7 +195,7 @@ Use the opened translation (Zed: `Delete translation` on the card; VS Code: `Del
 What each command removes:
 
 - Deleting one range removes, for exactly that range, the translation for Hover, the tab translation, the recorded failure, and the result that the text is in the target language.
-- `Delete translations of this document` removes every result of the document. It also removes the kept translations of what its current text sends with the current settings: the whole text, its parts when a tab sends it in parts, and in code each comment. After a restart, when nothing of the document is in the cache, it still removes these, but not the translations of text you selected earlier; `Delete all cached translations` removes those too.
+- `Delete translations of this document` removes every result of the document. It also removes the kept translations of what its current text sends with the current settings: the whole text, its parts when a tab sends it in parts, and in code each comment. It also removes the saved result that the entire Markdown document is already in the target language. After a restart, it still removes these results. Translations of earlier partial selections can remain. `Delete all cached translations` removes those too.
 - `Delete all cached translations` removes the results of every document, including those added while the confirmation was open.
 
 `Delete all cached translations` clears the memory and disk cache for symbol Hover. Deleting translations of a document leaves symbol Hover results in memory. With `disk_cache` enabled, the command also deletes a stored symbol Hover file if a comment in the document sends the same text.
