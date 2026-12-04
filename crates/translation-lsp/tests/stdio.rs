@@ -1106,6 +1106,57 @@ fn disk_cache_shows_a_stored_translation_in_a_code_lens_after_a_restart() {
     client.finish(true);
 }
 
+/// A lookup cut short by the entry limit leaves later comments eligible
+/// for disk lookup once a cached translation is deleted.
+#[cfg(not(windows))]
+#[test]
+fn disk_cache_code_lenses_resume_after_a_cached_translation_is_deleted() {
+    let uri = "file:///limited-lenses.rs";
+    let first = format!("// {WAITING}");
+    let second = format!("// {ADDRESS}");
+    let text = format!("{first}\nfn first() {{}}\n{second}\nfn second() {{}}\n");
+    let home = Home::new();
+    let options =
+        json!({"disk_cache": {"enabled": true}, "translation_limits": {"cache": {"entries": 1}}});
+    let mut client = Client::configured_in(&[], false, false, options.clone(), false, home.clone());
+    client.open(uri, "rust", &text, 1);
+    for (comment, translation) in [(&first, WAITING_JA), (&second, ADDRESS_JA)] {
+        let range = range_for(&text, comment);
+        let shown = client.hover(uri, range["start"].clone());
+        assert_preview(&shown, comment, translation, &range);
+    }
+    client.finish(true);
+
+    let args = ["--mock-fail", "--mock-log-requests"];
+    let mut client = Client::configured_in(&args, false, false, options, false, home);
+    client.open(uri, "rust", &text, 1);
+    let first_shown = lenses_until(&mut client, uri, WAITING_JA, |titles| {
+        titles.contains(&WAITING_JA)
+    });
+    let first_lens = first_shown
+        .iter()
+        .find(|lens| lens["command"]["title"] == WAITING_JA)
+        .unwrap();
+    assert_eq!(first_lens["range"], range_for(&text, &first));
+    assert!(!lens_titles(&first_shown).contains(&ADDRESS_JA));
+    let show = client.execute(first_lens["command"].clone());
+    assert!(client.receive(show, TIMEOUT).unwrap().is_null());
+    assert_eq!(
+        answer_card(&mut client, Some("Delete translation")),
+        (3, WAITING_JA.to_owned())
+    );
+    let second_shown = lenses_until(&mut client, uri, ADDRESS_JA, |titles| {
+        titles.contains(&ADDRESS_JA)
+    });
+    let second_lens = second_shown
+        .iter()
+        .find(|lens| lens["command"]["title"] == ADDRESS_JA)
+        .unwrap();
+    assert_eq!(second_lens["range"], range_for(&text, &second));
+    assert!(!lens_titles(&second_shown).contains(&WAITING_JA));
+    assert_eq!(client.finish_counting(), 0);
+}
+
 #[test]
 fn deleting_a_cached_comment_refreshes_its_lens_and_next_hover_translates_again() {
     let uri = "file:///delete-lens.rs";

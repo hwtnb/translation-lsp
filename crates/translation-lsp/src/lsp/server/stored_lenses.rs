@@ -57,6 +57,8 @@ struct Searches<C> {
     /// A state that a lookup ended in with every comment looked up, in
     /// which the document is not looked up again.
     searched: Option<State<C>>,
+    /// A state in which the lookup hit the limit before checking every comment.
+    limited: Option<State<C>>,
     /// The ranges that lookups read from the disk, with the version,
     /// session, and context they were read in. In those, the ranges are read
     /// from memory only: the disk gains nothing that this server does not
@@ -73,8 +75,6 @@ struct Searches<C> {
 struct Running<C> {
     id: u64,
     state: State<C>,
-    /// The comments it looks up.
-    ranges: Vec<Range>,
     /// Whether it left out no comment for a translation in progress, so that
     /// its state counts as searched. Such a translation may be canceled
     /// without anything else changing.
@@ -114,10 +114,16 @@ pub(super) struct Looked {
     id: u64,
     uri: Uri,
     found: Vec<Found>,
+    /// The comments checked before the lookup reached its limit or ended.
+    checked: Vec<Range>,
+    /// Whether the lookup checked every candidate it was given.
+    complete: bool,
 }
 
 struct Found {
     range: Range,
+    /// Where the result came from in the ordered candidates of the lookup.
+    candidate_index: usize,
     translation: String,
     /// The keys of the comment's translation and of its same-language
     /// result, so that deleting the result forgets both, as it does a
@@ -195,10 +201,20 @@ impl<C> Lookups<C> {
                         }
                         continue;
                     };
+                    let checked = if found.len() == limit {
+                        found.last().map_or(0, |last| last.candidate_index + 1)
+                    } else {
+                        lookup.comments.len()
+                    };
                     let looked = Looked {
                         id: lookup.id,
                         uri: lookup.uri,
                         found,
+                        checked: lookup.comments[..checked]
+                            .iter()
+                            .map(|candidate| candidate.range)
+                            .collect(),
+                        complete: checked == lookup.comments.len(),
                     };
                     if sender.send(looked).is_err() {
                         return;
@@ -261,7 +277,8 @@ impl<C> Drop for Lookups<C> {
 }
 
 /// The stored translations of the comments of `lookup`, up to `limit` of
-/// them, or `None` once `stop` or the lookup's cancellation is set.
+/// them, with their candidate indices, or `None` once `stop` or the
+/// lookup's cancellation is set.
 async fn look_up(
     store: &Store,
     target_language: &str,
@@ -270,7 +287,7 @@ async fn look_up(
     stop: &AtomicBool,
 ) -> Option<Vec<Found>> {
     let mut found = Vec::new();
-    for candidate in &lookup.comments {
+    for (candidate_index, candidate) in lookup.comments.iter().enumerate() {
         if found.len() >= limit {
             break;
         }
@@ -288,6 +305,7 @@ async fn look_up(
             let same_language = store.key(Output::Range, target_language, Sent::SameLanguage(body));
             found.push(Found {
                 range: candidate.range,
+                candidate_index,
                 translation,
                 keys: vec![key, same_language],
                 urls: Urls::of(body),
@@ -329,7 +347,9 @@ impl<P: TranslationProvider> Server<P> {
             context,
         };
         if let Some(searches) = self.lookups.documents.get_mut(uri) {
-            if searches.searched.as_ref() == Some(&state) {
+            if searches.searched.as_ref() == Some(&state)
+                || (searches.limited.as_ref() == Some(&state) && !self.cache.has_room(0))
+            {
                 return;
             }
             if let Some(running) = &searches.running {
@@ -375,7 +395,6 @@ impl<P: TranslationProvider> Server<P> {
         self.lookups.next_id += 1;
         let id = self.lookups.next_id;
         let cancel = Arc::new(AtomicBool::new(false));
-        let ranges = candidates.iter().map(|candidate| candidate.range).collect();
         let lookup = Lookup {
             id,
             uri: uri.clone(),
@@ -388,7 +407,6 @@ impl<P: TranslationProvider> Server<P> {
         self.searches(uri).running = Some(Running {
             id,
             state,
-            ranges,
             complete,
             cancel,
         });
@@ -400,6 +418,7 @@ impl<P: TranslationProvider> Server<P> {
             .entry(uri.clone())
             .or_insert_with(|| Searches {
                 searched: None,
+                limited: None,
                 read: None,
                 running: None,
                 again: false,
@@ -435,18 +454,20 @@ impl<P: TranslationProvider> Server<P> {
                     if (*version, *session, &*context)
                         == (state.version, state.session, &state.context) =>
                 {
-                    ranges.extend(running.ranges);
+                    ranges.extend(looked.checked);
                 }
                 read => {
                     *read = Some((
                         state.version,
                         state.session,
                         state.context.clone(),
-                        running.ranges.into_iter().collect(),
+                        looked.checked.into_iter().collect(),
                     ));
                 }
             }
-            if running.complete {
+            if !looked.complete {
+                searches.limited = Some(state.clone());
+            } else if running.complete {
                 searches.searched = Some(state.clone());
             }
         }
