@@ -192,8 +192,7 @@ fn keep_reading_panics_quiet() {
 }
 
 impl Comments {
-    /// The limit starts here. It stops the Tree-sitter languages; no other
-    /// reader can be stopped part way.
+    /// The limit starts here. C, C++, C#, and Python check it while reading.
     pub fn parse(
         language: Language,
         uri: &Uri,

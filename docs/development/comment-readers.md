@@ -10,9 +10,9 @@ This page describes how the server reads the comments of each language, and the 
 | --- | --- |
 | Rust compiler lexer | Rust |
 | Oxc parser | JavaScript and TypeScript, including scripts in HTML and component files |
-| Tree-sitter grammars | C, C++, C#, Python |
+| Tree-sitter grammars | C#, Python |
 | `granit-parser` scanner | YAML, including Docker Compose |
-| Server's own readers | Go, Java, Kotlin, Swift, Ruby, PHP, HTML, Vue.js, Svelte, Astro, XML, CSS, SCSS, SQL, Lua, Zig, Protocol Buffers, GraphQL, Clojure, Haskell, OCaml, Scala, Dart, Elixir, Terraform, Terraform Vars, HCL, Nix, Prisma, Gleam, Erlang, CMake, GLSL, F#, Lean, JSON, TOML, shell scripts, PowerShell, Dockerfile, makefiles |
+| Server's own readers | C, C++, Go, Java, Kotlin, Swift, Ruby, PHP, HTML, Vue.js, Svelte, Astro, XML, CSS, SCSS, SQL, Lua, Zig, Protocol Buffers, GraphQL, Clojure, Haskell, OCaml, Scala, Dart, Elixir, Terraform, Terraform Vars, HCL, Nix, Prisma, Gleam, Erlang, CMake, GLSL, F#, Lean, JSON, TOML, shell scripts, PowerShell, Dockerfile, makefiles |
 
 When adding comment extraction for a code language, write a reader and compare the comments it finds with those of the language's lexer on real files and generated texts. Where a Tree-sitter grammar is a candidate too, compare its comments and reading time in the same way. Keep the existing lexer for Rust and Oxc for JavaScript and TypeScript.
 
@@ -32,7 +32,7 @@ The reading runs on a thread with a stack of 256 MiB because Oxc uses recursion 
 
 The PowerShell and TOML readers replaced the lexers of `pwsh-parser` and `toml_parser`, which took time in proportion to the square of the size on some texts.
 
-The server's own readers read each part once, without restarting from an earlier place or using recursion. The readers below keep open constructs on their own stacks, so available memory alone limits nesting depth.
+The server's own readers avoid recursion. Lookahead and backtracking may revisit parts of the input, but the total reading time stays proportional to the input size. The readers below keep open constructs on their own stacks, so available memory alone limits nesting depth.
 
 | Readers with their own stack |
 | --- |
@@ -40,7 +40,7 @@ The server's own readers read each part once, without restarting from an earlier
 
 The Ruby reader looks up whether a word is a local variable in one set, whatever the depth of the scopes.
 
-The tests `readers_finish_repeated_pieces_in_seconds` and `readers_finish_texts_of_several_repeated_parts_in_seconds` each time 40 language IDs, including YAML, on repeated pieces of text. Add a new reader to both. The tests cover a selection of inputs, so when changing a reader, check each place that reads back or ahead of the current character.
+The tests `readers_finish_repeated_pieces_in_seconds` and `readers_finish_texts_of_several_repeated_parts_in_seconds` each time 42 language IDs, including YAML, on repeated pieces of text. Add a new reader to both. The tests cover a selection of inputs, so when changing a reader, check each place that reads back or ahead of the current character.
 
 ## Rules of each language
 
@@ -60,7 +60,19 @@ C# supports `//`, `/* ... */`, `///`, and `/** ... */`. XML documentation is dis
 
 ### C and C++
 
-C/C++ supports ordinary and Doxygen comments (`///`, `//!`, `/**`, `/*!`, including trailing `<` forms). Documentation commands such as `@param` remain in the displayed text; the model is instructed to retain commands and parameter names. Syntax-error regions are skipped, so recognized comments after macros or incomplete expressions remain available. If an error region contains a quote or block-comment delimiter, extraction stops there to avoid treating unfinished literal contents as comments.
+C and C++ support ordinary and Doxygen comments (`///`, `//!`, `/**`, `/*!`, including trailing `<` forms). Documentation commands such as `@param` remain in the displayed text. The model is instructed to retain commands and parameter names. Comment markers inside header names in `#include`, `#include_next`, and `#import`, or inside C++ raw strings, are ignored. A digit separator inside a number does not start a character literal.
+
+An unclosed ordinary string or character literal ends at the end of its logical line. An unclosed raw string or block comment hides the rest of the file. Backslash-newline splicing is supported within tokens. Trigraphs and line splices between the two characters of `//`, `/*`, or `*/` are unsupported. The previous Tree-sitter readers also missed delimiters split this way.
+
+- A splice within a Doxygen prefix can leave `/`, `!`, or `<` in the body and prevent grouping with adjacent Doxygen comments.
+- In `__has_include(<...>)`, `//` inside the header name is read as a line comment.
+- In C23 `#embed <...>`, `//` inside the resource name is read as a line comment.
+- In C++ `import <...>`, `//` inside the header name is read as a line comment.
+- When a splice splits the digraph `%:`, `//` inside the following directive's header name is read as a line comment.
+- A backslash followed by LF and then CR ends a line comment at the CR, leaving the continuation out of the comment body.
+- After a character escape `\N{...}` or `\u{...}` in an identifier, `R"` can start a raw string and hide comments that should be visible.
+- Clang rejects a directive with Unicode whitespace between `#` and `include`. The reader still treats it as a directive and reports only the comments after the header name.
+- Clang diagnoses U+200B and non-initial U+FEFF as invalid. After these characters the reader can miss the raw string starting with `R"` and report `//` inside it as a comment.
 
 ### Python
 

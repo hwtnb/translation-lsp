@@ -292,21 +292,20 @@ fn c_family_groups_and_doxygen_preserve_source_text() {
 }
 
 #[test]
-fn c_family_excludes_literals_and_stops_at_ambiguous_literal_recovery() {
+fn c_family_excludes_literals_and_resumes_after_unclosed_quotes() {
     let uri = "untitled:comment".parse().unwrap();
     for language in ["c", "cpp"] {
         let source = "const char *s = \"// not /* comment */\";\nchar c = '/';\n#if ENABLED\n// Real.\n#endif\n";
         let comments = parsed(language, &uri, source);
         assert_eq!(comments.0.len(), 1);
         assert_eq!(comments.body(source, 0..1), "Real.");
-        for broken in [
-            "/* unclosed\n// hidden",
-            "const char *s = \"unclosed\n// hidden",
-        ] {
-            let source = format!("// Real.\n{broken}");
-            let comments = parsed(language, &uri, &source);
-            assert_eq!(comments.0.len(), 1, "{language}: {broken}");
-        }
+        let source = "// Real.\n/* unclosed\n// hidden";
+        assert_eq!(parsed(language, &uri, source).0.len(), 1);
+
+        let source = "// Real.\nconst char *s = \"unclosed\n// visible";
+        let comments = parsed(language, &uri, source);
+        assert_eq!(comments.0.len(), 2);
+        assert_eq!(&source[comments.0[1].range.clone()], "// visible");
         for ending in ["\n", "\r\n", "\r"] {
             let source = format!("// Continued \\{ending}on this line.{ending}int x;");
             assert_eq!(
@@ -327,6 +326,192 @@ fn c_family_excludes_literals_and_stops_at_ambiguous_literal_recovery() {
         let comments = parsed("cpp", &uri, &source);
         assert_eq!(comments.0.len(), 1, "{literal}");
     }
+}
+
+#[test]
+fn c_family_reads_direct_headers_and_preprocessing_numbers() {
+    let uri = "untitled:comment".parse().unwrap();
+    for language in ["c", "cpp"] {
+        for newline in ["\n", "\r\n", "\r"] {
+            let source = [
+                " #include <vendor//part.h> // First",
+                "# include_next /* comment */ <a/*b> // Second",
+                "#import \\",
+                "  <a//b> // Third",
+                "#include <invalid//header",
+                "// Fourth",
+                "int n = .1'23p+4'56; // Fifth",
+                "int n = 1'000; // Separated",
+                "#define T 1'$' /* Dollar */",
+                "#define U 1'α' /* Greek */",
+                "if (a < b) {} // Sixth",
+                "char c = 'unclosed",
+                "// Seventh",
+            ]
+            .join(newline);
+            let comments = parsed(language, &uri, &source);
+            let contents: Vec<_> = comments
+                .0
+                .iter()
+                .map(|comment| &source[comment.range.clone()])
+                .collect();
+            assert_eq!(
+                contents,
+                [
+                    "// First",
+                    "/* comment */",
+                    "// Second",
+                    "// Third",
+                    "// Fourth",
+                    "// Fifth",
+                    "// Separated",
+                    "/* Dollar */",
+                    "/* Greek */",
+                    "// Sixth",
+                    "// Seventh",
+                ]
+            );
+        }
+    }
+}
+
+#[test]
+fn c_family_finds_comments_after_escaped_and_angled_headers() {
+    let uri = "untitled:comment".parse().unwrap();
+    for language in ["c", "cpp"] {
+        let source = concat!(
+            "#include \"a\\\"//b.h\" // keep\n",
+            "#include <a\\>// angled\n",
+        );
+        let comments = parsed(language, &uri, source);
+        for (comment, expected) in comments.0.iter().zip(["// keep", "// angled"]) {
+            let start = source.find(expected).unwrap();
+            assert_eq!(comment.range, start..start + expected.len(), "{language}");
+        }
+        assert_eq!(comments.0.len(), 2, "{language}");
+    }
+}
+
+#[test]
+fn cpp_unicode_spaces_separate_raw_string_prefixes_from_identifiers_and_numbers() {
+    let uri = "untitled:comment".parse().unwrap();
+    for whitespace in [
+        '\u{0085}', '\u{00a0}', '\u{1680}', '\u{180e}', '\u{2000}', '\u{200a}', '\u{2028}',
+        '\u{2029}', '\u{202f}', '\u{205f}', '\u{3000}',
+    ] {
+        for preceding in ["n", "1"] {
+            let source =
+                format!("#define S {preceding}{whitespace}R\"(a\n// hidden\n)\" // visible");
+            let comments = parsed("cpp", &uri, &source);
+            let start = source.find("// visible").unwrap();
+            assert_eq!(
+                comments.0.len(),
+                1,
+                "U+{:04X} after {preceding}",
+                whitespace as u32
+            );
+            assert_eq!(comments.0[0].range, start..source.len());
+        }
+    }
+    let source = "auto s = 名前R\"(a\n// visible\n)\"; // hidden";
+    let comments = parsed("cpp", &uri, source);
+    assert_eq!(comments.0.len(), 1);
+    assert_eq!(&source[comments.0[0].range.clone()], "// visible");
+}
+
+#[test]
+fn cpp_does_not_reuse_a_digit_separator_suffix_as_an_exponent() {
+    let uri = "untitled:comment".parse().unwrap();
+    for letter in ['e', 'E', 'p', 'P'] {
+        for sign in ['+', '-'] {
+            let source = format!(
+                "#define S_(x) #x\nconst char *s = S_(1'{letter}{sign}R\"(a\n// inside\n)\"); // yes"
+            );
+            let comments = parsed("cpp", &uri, &source);
+            let start = source.find("// yes").unwrap();
+            assert_eq!(comments.0.len(), 1, "{letter}{sign}");
+            assert_eq!(comments.0[0].range, start..source.len(), "{letter}{sign}");
+        }
+    }
+}
+
+#[test]
+fn cpp_recovers_at_quotes_in_invalid_raw_delimiters() {
+    let uri = "untitled:comment".parse().unwrap();
+    let source = "auto s = R\"\"; // keep\n// next";
+    let comments = parsed("cpp", &uri, source);
+    assert_eq!(comments.0.len(), 2);
+    assert_eq!(&source[comments.0[0].range.clone()], "// keep");
+    assert_eq!(&source[comments.0[1].range.clone()], "// next");
+
+    let source = "auto s = R\"\"(text\n// hidden)\"\"; // visible";
+    let comments = parsed("cpp", &uri, source);
+    assert_eq!(comments.0.len(), 1);
+    assert_eq!(&source[comments.0[0].range.clone()], "// visible");
+}
+
+#[test]
+fn c_family_keeps_physical_ranges_through_line_splices() {
+    let uri = "untitled:comment".parse().unwrap();
+    for language in ["c", "cpp"] {
+        for newline in ["\n", "\r\n", "\r"] {
+            let source = [
+                "\u{feff}const char *s = u8\"日本\\",
+                "// hidden\";",
+                "int n; ///< Read \\ \t",
+                "this line.",
+                "/** @param n Read \\",
+                "more. */",
+                "/**/",
+            ]
+            .join(newline);
+            let comments = parsed(language, &uri, &source);
+            assert_eq!(comments.0.len(), 3);
+            assert_eq!(
+                &source[comments.0[0].range.clone()],
+                format!("///< Read \\ \t{newline}this line.")
+            );
+            assert_eq!(
+                comments.body(&source, 0..1),
+                format!("Read \\ \t{newline}this line.")
+            );
+            assert_eq!(&source[comments.0[2].range.clone()], "/**/");
+            assert!(!comments.has_body(&source, 2..3));
+        }
+    }
+}
+
+#[test]
+fn c_family_uses_physical_cpp_raw_string_delimiters() {
+    let uri = "untitled:comment".parse().unwrap();
+    let source = "auto s = u\\\n8R\"tag(fake)ta\\\ng\" // hidden\n)tag\"; // visible";
+    let comments = parsed("cpp", &uri, source);
+    assert_eq!(comments.0.len(), 1);
+    assert_eq!(&source[comments.0[0].range.clone()], "// visible");
+
+    let source = "auto s = R\"tag(unclosed\n// ordinary C comment";
+    let comments = parsed("c", &uri, source);
+    assert_eq!(comments.0.len(), 1);
+    assert_eq!(
+        &source[comments.0[0].range.clone()],
+        "// ordinary C comment"
+    );
+    assert!(parsed("cpp", &uri, source).0.is_empty());
+}
+
+#[test]
+fn c_family_finishes_repeated_splices_and_raw_delimiter_candidates() {
+    let uri = "untitled:comment".parse().unwrap();
+    let body = "before)123456789012345X\\\r\n".repeat(1 << 15);
+    let source = format!("R\"1234567890123456({body})1234567890123456\"; // after");
+    let started = Instant::now();
+    let comments = parsed("cpp", &uri, &source);
+    assert_eq!(comments.0.len(), 1);
+    assert_eq!(&source[comments.0[0].range.clone()], "// after");
+    assert!(started.elapsed() < Duration::from_secs(5));
+    let repeated = "// inside \\\r\nagain\r\n".repeat(1 << 15);
+    assert_eq!(parsed("c", &uri, &repeated).0.len(), 1 << 15);
+    assert!(super::c_family::parse(Language::C, &repeated, Instant::now()).is_none());
 }
 
 #[test]
@@ -1957,6 +2142,8 @@ fn readers_finish_repeated_pieces_in_seconds() {
     let size = 64 << 10;
     let uri = "untitled:comment".parse().unwrap();
     for language in [
+        "c",
+        "cpp",
         "powershell",
         "toml",
         "dockerfile",
@@ -2277,6 +2464,8 @@ fn readers_finish_texts_of_several_repeated_parts_in_seconds() {
     // A script in HTML is read by Oxc, whose depth of nesting is limited by
     // the stack; the pieces here hold no `<script>`.
     for language in [
+        "c",
+        "cpp",
         "powershell",
         "toml",
         "dockerfile",
@@ -3325,7 +3514,7 @@ fn dialect_selection_uses_oxc_path_rules_and_zed_ids() {
 }
 
 #[test]
-fn the_limit_stops_the_tree_sitter_languages_and_no_other() {
+fn the_limit_stops_c_cpp_csharp_and_python_readers() {
     let uri: Uri = "file:///sample".parse().unwrap();
     let text = "// c\n# c\n";
     for language in ["c", "cpp", "csharp", "python"] {
