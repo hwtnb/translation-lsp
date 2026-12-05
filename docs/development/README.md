@@ -264,11 +264,37 @@ cargo run -p xtask --locked -- check-notices
 
 `check-source` checks that the versions, licenses, and release targets agree, including the version, publisher, and name in `vscode-extension`, and that the download capability of `zed-extension/extension.toml` allows the releases of its repository. `check-notices` generates the dependency notices described under [Dependency notices](#dependency-notices). `cargo run -p xtask --locked -- --help` lists the packaging commands.
 
+#### Benchmark the native server
+
+Build and measure the native server from the repository root.
+
+```sh
+cargo build -p translation-lsp --release --locked
+cargo run -p xtask --locked -- bench
+```
+
+By default, `bench` runs `translation-lsp` (`translation-lsp.exe` on Windows) from the `release` directory in `CARGO_TARGET_DIR` or `target`. To compare two release builds, pass both executable paths. Use `--server` for release builds in other locations, including builds under a target triple.
+
+```sh
+cargo run -p xtask --locked -- bench \
+  --server /path/to/before/translation-lsp \
+  --server /path/to/after/translation-lsp \
+  --input typescript --runs 5
+```
+
+The default is four trials per executable and input. Use `--runs` to change the count. The tool generates TypeScript, JavaScript, C, Python, and Rust source. Repeat `--input` to select multiple inputs. Each executable runs once on an empty document before measurement. The tool rotates which executable runs first in each round.
+
+The timing table shows the median and range for startup through `initialize`, the `initialize` request itself, and CodeLens requests after opening a document, without an edit, after a one-character edit, and after closing the document. Each request is timed from the end of its write to the last byte of its response body. JSON decoding and CodeLens checks run after timing. The tool uses the mock provider with a temporary home and disabled disk cache. It does not measure stored translations.
+
+The memory table shows the peak since launch, in MiB, sampled immediately after the CodeLens response for the closed document. Use `--settle SECONDS` to add a current memory reading at the specified delay after that response. On macOS, physical footprint can take several seconds to fall after memory is freed. Use about ten seconds (`--settle 10`) when comparing current readings on macOS.
+
+On macOS, `/usr/bin/footprint` provides physical footprint. On Linux, `/proc/<pid>/status` provides peak and current resident set size (`VmHWM` and `VmRSS`), a different metric. On Windows, the table shows memory as unavailable and `--settle` adds no wait. A failed memory reading is reported and omitted from its summary.
+
 ### What the tests touch
 
 Tests do not call the real APIs or read the credential directory of the user. HTTP/OIDC fixtures use synthetic credentials and do not require a ChatGPT account or an API key.
 
-- The tests that start the language server as a process start only the mock provider or no provider. They give it a home directory of their own, which on macOS and Linux holds the folder of [`disk_cache`](../configuration.md#disk-cache).
+- Tests that start a language server process use the mock provider, no provider, or a fake loopback service. If a test needs credentials, it uses synthetic ones. These tests give the server its own home directory. On macOS and Linux, that directory holds the [`disk_cache`](../configuration.md#disk-cache) folder.
 - Windows takes the `disk_cache` folder from the OS and not from the environment, so these tests would use the cache folder of the user who runs them there. Tests that turn on `disk_cache` or confirm `Delete all cached translations` run only on macOS and Linux. Confirming deletion clears saved translations even when `disk_cache` is off. The unit tests of the server that agree to it give the server a directory of their own, or none.
 - The tests of the providers that read credentials use directories of their own. The tests of stored translations pass the server a directory of their own.
 

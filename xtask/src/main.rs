@@ -4,14 +4,17 @@ use anyhow::{Context, Result, ensure};
 use clap::Parser;
 
 mod archive;
+mod bench;
 mod notices;
 mod smoke;
 mod source;
 mod vscode;
 
-/// Packages the native server and checks what a release is made from.
+/// Measures and packages the native server and checks release metadata.
 #[derive(Parser)]
 enum Command {
+    /// Measures release servers on generated inputs over stdio.
+    Bench(bench::Options),
     /// Checks that the versions, licenses, and release targets agree.
     CheckSource,
     /// Prints the release targets as a GitHub Actions matrix.
@@ -74,6 +77,7 @@ enum Command {
 fn main() -> Result<()> {
     let root = source::root();
     match Command::parse() {
+        Command::Bench(options) => bench::run(&root, options)?,
         Command::CheckSource => {
             source::check()?;
             println!("Release source metadata is consistent");

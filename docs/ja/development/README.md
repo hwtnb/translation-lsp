@@ -264,11 +264,37 @@ cargo run -p xtask --locked -- check-notices
 
 `check-source` は、`vscode-extension` のバージョン、発行者、名前も含めて、バージョン、ライセンス、配布対象が互いに合っていることと、`zed-extension/extension.toml` のダウンロードの許可がそのリポジトリのリリースを許すことを検査します。`check-notices` は、[依存ライブラリのライセンス表示](#依存ライブラリのライセンス表示)で説明する文書を生成します。梱包用のコマンドは `cargo run -p xtask --locked -- --help` で一覧できます。
 
+#### ネイティブサーバーの計測
+
+リポジトリのルートで、リリース版のビルドと計測を実行します。
+
+```sh
+cargo build -p translation-lsp --release --locked
+cargo run -p xtask --locked -- bench
+```
+
+既定では、`CARGO_TARGET_DIR`または`target`の`release`にある`translation-lsp`（Windowsでは`translation-lsp.exe`）を計測します。2つのリリース版を比べるには、両方の実行ファイルのパスを指定します。対象トリプル名のディレクトリなど、別の場所にビルドした実行ファイルにも`--server`を使います。
+
+```sh
+cargo run -p xtask --locked -- bench \
+  --server /path/to/before/translation-lsp \
+  --server /path/to/after/translation-lsp \
+  --input typescript --runs 5
+```
+
+既定では実行ファイルと入力の組み合わせごとに4回測ります。回数は`--runs`で変えられます。入力はTypeScript、JavaScript、C、Python、Rustのソースを生成します。入力を絞るには`--input`を使います。複数の入力を選ぶときは繰り返し指定します。計測前に実行ファイルごとに空の文書で1回動かし、計測では各回で先に動かす実行ファイルを入れ替えます。
+
+時間の表には、起動から`initialize`の応答まで、`initialize`要求自体、文書を開いた直後、編集なし、1文字編集後、閉じた後の各CodeLens要求の中央値と範囲を表示します。各要求は書き込みが終わってから応答本文の最後のバイトを受け取るまでを測ります。JSONの読み取りとCodeLensの検査は計時後に行います。サーバーはモックのプロバイダーと専用の一時ホームを使い、ディスクキャッシュは無効にします。保存済みの訳は計測対象外です。
+
+メモリの表には、起動からのピークをMiBで表示します。ピークは、閉じた文書へのCodeLensの応答を受け取った直後に取得します。`--settle SECONDS`を指定すると、その応答から指定秒数が経過した時点の現在値も表示します。macOSではメモリを解放してからphysical footprintが下がるまで数秒かかることがあります。macOSで現在値を比べるときは10秒ほど（`--settle 10`）待ちます。
+
+macOSでは`/usr/bin/footprint`でphysical footprintを取得します。Linuxでは`/proc/<pid>/status`でピークRSS（`VmHWM`）と現在のRSS（`VmRSS`）を取得します。RSSはphysical footprintとは異なる指標です。Windowsではメモリを取得できないと表示し、`--settle`を指定しても待ちません。値を取得できなかった回は理由を表示し、該当する集計から除きます。
+
 ### テストが触れるもの
 
 テストは実際のAPIを呼ばず、利用者の認証情報のディレクトリも読みません。HTTP/OIDCのテスト用環境は合成の認証情報を使うため、ChatGPTアカウントもAPIキーも不要です。
 
-- 言語サーバーをプロセスとして起動するテストは、モックのプロバイダーだけを起動するか、プロバイダーなしで起動します。サーバーにはテスト用のホームディレクトリを与えます。macOSとLinuxでは、[`disk_cache`](../configuration.md#ディスクキャッシュ) のフォルダーはその中になります。
+- 言語サーバーをプロセスとして起動するテストは、モックのプロバイダー、プロバイダーなし、ループバック上の偽のサービスのいずれかで動きます。認証情報が必要な場合は合成の値を使います。サーバーにはテスト用のホームディレクトリを渡します。macOSとLinuxでは、[`disk_cache`](../configuration.md#ディスクキャッシュ)のフォルダーはその中にあります。
 - Windowsは `disk_cache` のフォルダーを環境変数ではなくOSから得ます。そこでは、これらのテストは実行する利用者のキャッシュのフォルダーを使うことになります。このため、`disk_cache` を有効にするテストと `Delete all cached translations` を確定するテストはmacOSとLinuxでだけ動きます。全削除を確定すると、`disk_cache` が無効でも保存済みの訳文が消えます。同意するサーバーの単体テストは、サーバーにテスト用のディレクトリを渡すか、何も渡しません。
 - 認証情報を読むプロバイダーのテストは、テスト用のディレクトリを使います。残した訳文のテストは、サーバーにテスト用のディレクトリを渡します。
 
