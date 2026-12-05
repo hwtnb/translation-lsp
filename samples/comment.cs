@@ -11,3 +11,18 @@ class RetryExample
         var retryCount = 3;
     }
 }
+
+class CommentBoundaryExample
+{
+#if false
+    // Review this message before enabling tracing.
+#endif
+    string Format(int count)
+    {
+        var message = $"""
+            // This text is part of the string.
+            Item count: {count /* Use decimal digits. */:D}
+            """;
+        return message;
+    }
+}

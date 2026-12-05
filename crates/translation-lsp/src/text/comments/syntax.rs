@@ -6,15 +6,12 @@ use super::Comment;
 
 pub(super) enum Recovery {
     StopAtLiteral,
-    /// Stops at an error whose source the function says may hide where a
-    /// literal ends.
-    StopAt(fn(&[u8]) -> bool),
 }
 
 pub(super) fn parse(
     source: &[u8],
     language: Language,
-    recovery: Recovery,
+    Recovery::StopAtLiteral: Recovery,
     deadline: Instant,
     mut classify: impl FnMut(Node<'_>) -> Option<Comment>,
 ) -> Option<Vec<Comment>> {
@@ -54,15 +51,10 @@ pub(super) fn parse(
             let fragment = &source[node.byte_range()];
             // Recovery may place apparent comments after an unfinished literal.
             // Without a trustworthy token boundary, keep only earlier comments.
-            let stop = match recovery {
-                Recovery::StopAtLiteral => {
-                    fragment.contains(&b'"')
-                        || fragment.contains(&b'\'')
-                        || fragment.windows(2).any(|pair| pair == b"/*")
-                }
-                Recovery::StopAt(hides) => hides(fragment),
-            };
-            if stop {
+            if fragment.contains(&b'"')
+                || fragment.contains(&b'\'')
+                || fragment.windows(2).any(|pair| pair == b"/*")
+            {
                 return Some(comments);
             }
         } else {

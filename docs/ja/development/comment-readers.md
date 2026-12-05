@@ -10,9 +10,9 @@
 | --- | --- |
 | Rustコンパイラーの字句解析器 | Rust |
 | Oxcの構文解析器 | JavaScript、TypeScript（HTML文書とコンポーネントファイル内のスクリプトを含む） |
-| Tree-sitterの文法 | C#、Python |
+| Tree-sitterの文法 | Python |
 | `granit-parser` のスキャナー | YAML（Docker Composeを含む） |
-| サーバー自身の読み取り | C、C++、Go、Java、Kotlin、Swift、Ruby、PHP、HTML、Vue.js、Svelte、Astro、XML、CSS、SCSS、SQL、Lua、Zig、Protocol Buffers、GraphQL、Clojure、Haskell、OCaml、Scala、Dart、Elixir、Terraform、Terraform Vars、HCL、Nix、Prisma、Gleam、Erlang、CMake、GLSL、F#、Lean、JSON、TOML、シェルスクリプト、PowerShell、Dockerfile、メイクファイル |
+| サーバー自身の読み取り | C、C++、C#、Go、Java、Kotlin、Swift、Ruby、PHP、HTML、Vue.js、Svelte、Astro、XML、CSS、SCSS、SQL、Lua、Zig、Protocol Buffers、GraphQL、Clojure、Haskell、OCaml、Scala、Dart、Elixir、Terraform、Terraform Vars、HCL、Nix、Prisma、Gleam、Erlang、CMake、GLSL、F#、Lean、JSON、TOML、シェルスクリプト、PowerShell、Dockerfile、メイクファイル |
 
 新しいコード言語には専用の読み取りを書きます。実際のファイルと生成したテキストを使い、見つけたコメントをその言語の字句解析器の結果と比べます。Tree-sitterの文法も候補にする場合は、同じ方法でコメントと読み取り時間を比べます。Rustは既存の字句解析器を、JavaScriptとTypeScriptはOxcを引き続き使います。
 
@@ -36,11 +36,11 @@ PowerShellとTOMLの読み取りは、`pwsh-parser` と `toml_parser` の字句�
 
 | 専用のスタックを持つ読み取り |
 | --- |
-| シェルスクリプト、Dockerfile、Kotlin、Swift、Scala、Dart、Elixir、Ruby、PHP、HCL、Nix、F#、Lean |
+| シェルスクリプト、Dockerfile、Kotlin、Swift、Scala、Dart、Elixir、Ruby、PHP、HCL、Nix、F#、Lean、C# |
 
 Rubyの読み取りは、語がローカル変数かどうかを、スコープの深さにかかわらず1つの集合で調べます。
 
-テスト `readers_finish_repeated_pieces_in_seconds` と `readers_finish_texts_of_several_repeated_parts_in_seconds` は、短い文字列を繰り返したテキストで、それぞれYAMLを含む42の言語IDの読み取り時間を確かめます。読み取りを追加するときは、両方のテストに加えてください。テストで確かめられる入力は限られるため、読み取りを変更するときは、現在の文字より前や先を読む箇所も一つずつ確認してください。
+テスト `readers_finish_repeated_pieces_in_seconds` と `readers_finish_texts_of_several_repeated_parts_in_seconds` は、短い文字列を繰り返したテキストで、それぞれYAMLを含む43の言語IDの読み取り時間を確かめます。読み取りを追加するときは、両方のテストに加えてください。テストで確かめられる入力は限られるため、読み取りを変更するときは、現在の文字より前や先を読む箇所も一つずつ確認してください。
 
 ## 言語ごとの規則
 
@@ -56,11 +56,17 @@ JavaScript、JSX、TypeScript、TSXは、`//` と `/* ... */` に対応します
 
 ### C#
 
-C#は `//`、`/* ... */`、`///`、`/** ... */` に対応します。XMLドキュメントコメントはタグ付きの訳文をホバーに表示し、タグ・属性の保持をモデルへ指示します。XML専用の整形表示や構造検証は行いません。構文エラーで判定が曖昧な範囲のコメントは対象から外します。
+C#は `//`、`/* ... */`、`///`、`/** ... */` に対応します。XMLドキュメントコメントはタグ付きの訳文をホバーに表示し、タグ・属性の保持をモデルへ指示します。XML専用の整形表示や構造検証は行いません。コメントの区切りが明確なら、構文エラーの中でも読みます。条件付きコンパイルで無効になる分岐のコメントも読みます。
+
+閉じていないブロックはRoslynではコメントとして報告されます。サーバーは書きかけの本文とファイルの残りをまとめて翻訳に送らないよう、そのブロックを抽出せず読み取りを終えます。分岐内で始まった複数行の文字列が閉じなければ、条件指令から文書につき一度だけ読み直します。別々の分岐で閉じていない複数行の文字列が続くと、それより後ろのコメントを拾えないことがあります。
+
+`#if` または `#elif` の条件が単独の `false` のとき、その分岐を無効と判定し、未閉鎖のリテラルやブロックコメントを分岐の終わりで打ち切ります。すでに無効と判定した分岐の中では、外側の分岐の終わりだけで打ち切ります。たとえば、入れ子の `#if false` に閉じていないリテラルがあると、外側の無効な分岐にあるコードの一部をコメントとして読むことがあります。影響は外側の無効な分岐に限られます。
+
+`#if (false)`、`#if !true`、`#if true` の `#else` などは、定義を知らないシンボルと同じ扱いです。その場合、分岐中の未閉鎖リテラルが一つでも、分岐の外にある引用符で閉じて、その後のコードの一部をコメントとして読むことがあります。行の途中に置かれた不正な指令では、たとえば `var x = 1; #region text // title` の `// title` をコメントとして読みます。
 
 ### CとC++
 
-C/C++は通常コメントとDoxygen形式（`///`、`//!`、`/**`、`/*!`、末尾の説明用の`<`付き形式）に対応します。`@param`などは本文に残し、コマンドと引数名の保持をモデルへ指示します。`#include`、`#include_next`、`#import`のヘッダー名と、C++の生文字列の内側にあるコメント記号は対象外です。数値内の桁区切りを文字リテラルの開始とは扱いません。
+C/C++は通常コメントとDoxygen形式（`///`、`//!`、`/**`、`/*!`、末尾の説明用の`<`付き形式）に対応します。`@param`などは本文に残し、コマンドと引数名の保持をモデルへ指示します。`#include`、`#include_next`、`#import`のヘッダー名と、C++の生文字列の内側にあるコメント記号は対象外です。数値内の桁区切りを文字リテラルの開始とは扱いません。条件付きコンパイルで無効になる分岐のコメントも読みます。
 
 閉じていない通常の文字列や文字リテラルは論理行の終わりまでです。閉じていない生文字列とブロックコメントはファイルの終わりまで続くものとして扱います。行末のバックスラッシュによる継ぎ足しに対応しますが、`//`、`/*`、`*/`の2文字が継ぎ足しを挟む形や、三文字表記は対象外です。継ぎ足しで分かれた区切りは、従来のTree-sitterの読み取りでも認識しませんでした。
 

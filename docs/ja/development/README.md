@@ -32,7 +32,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 | 言語 | サンプル |
 | --- | --- |
 | Rust | [samples/comment.rs](../../../samples/comment.rs)。コメントの `Settings` のメニューを開いたままでも、コメントにホバーすると訳文が出ます。 |
-| C# | [samples/comment.cs](../../../samples/comment.cs)。通常コメントとXMLドキュメントコメント |
+| C# | [samples/comment.cs](../../../samples/comment.cs)。通常コメントとXMLドキュメントコメント、無効な分岐、補間式の例 |
 | C、C++ | [samples/comment.c](../../../samples/comment.c)、[samples/comment.cpp](../../../samples/comment.cpp)。Doxygenコメント、行の継ぎ足し、桁区切り、C++の生文字列を含む |
 | JavaScript、JSX | [samples/comment.js](../../../samples/comment.js)、[samples/comment.jsx](../../../samples/comment.jsx) |
 | TypeScript、TSX | [samples/comment.ts](../../../samples/comment.ts)、[samples/comment.tsx](../../../samples/comment.tsx) |

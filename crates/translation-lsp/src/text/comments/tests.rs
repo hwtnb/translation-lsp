@@ -574,10 +574,15 @@ fn csharp_ignores_literal_comments_and_keeps_interpolation_expression_comments()
 }
 
 #[test]
-fn csharp_skips_ambiguous_errors_and_unclosed_comments_or_strings() {
+fn csharp_reads_syntax_errors_but_skips_unclosed_comments_and_literal_text() {
     let uri = "untitled:Example".parse().unwrap();
+    let source = "// Valid before error.\nclass A { void F( {\n// Ambiguous comment.\n}";
+    let comments = parsed("csharp", &uri, source);
+    assert_eq!(comments.0.len(), 2);
+    assert_eq!(comments.0[1].range, 43..64);
+    assert_eq!(comments.body(source, 1..2), "Ambiguous comment.");
+
     for broken in [
-        "class A { void F( {\n// Ambiguous comment.\n}",
         "class A {}\n/* Unclosed comment.",
         "var s = @\"\n// Inside unclosed string.",
         "var s = $@\"\n// Inside unclosed string.",
@@ -605,6 +610,234 @@ fn csharp_keeps_comments_after_an_error_that_closes_its_verbatim_strings() {
         assert_eq!(comments.0.len(), 2, "{source}");
         assert_eq!(comments.body(source, 1..2), "After.");
     }
+}
+
+#[test]
+fn csharp_reads_directives_and_ignores_their_text_and_quoted_names() {
+    let text = concat!(
+        "\u{feff}\u{a0}#region Title // hidden\u{85}",
+        "#endregion // end region\r",
+        "#region Second\n",
+        "#endregion \"invalid label\" // hidden\n",
+        "#error Warning // hidden\r\n",
+        "#warning Warning // hidden\n",
+        "#pragma warning disable 1234 // pragma\u{2028}",
+        "#line 42 \"https://hidden\" // line\u{2029}",
+        "#nullable enable // nullable\n",
+        "#region\u{300} // unknown directive\n",
+        "#if false // condition\n",
+        "#endif // end condition\n",
+    );
+    assert_eq!(
+        bodies("csharp", text),
+        [
+            "end region",
+            "pragma",
+            "line",
+            "nullable",
+            "unknown directive",
+            "condition",
+            "end condition"
+        ]
+    );
+}
+
+#[test]
+fn csharp_reads_nested_raw_and_ordinary_interpolations_with_formats() {
+    let text = r####"
+var @class = @"quote "" // hidden";
+var first = $"{{ /* hidden */ }} {($"{1 /* inner */}") /* outer */: // hidden}";
+var next = @$"{1 // verbatim hole
+} // hidden";
+var raw = $$"""left {{{1 /* raw hole */: /* hidden */}}} right // hidden""";
+var dollars = $$$"""" // hidden {{ /* hidden */ }} {{{1 /* three dollars */}}} """";
+var alias = $"{(global::System.String.Empty /* alias in parens */)}";
+var format = $"{global::X.Y /* part of format */}";
+"####;
+    assert_eq!(
+        bodies("csharp", text),
+        [
+            "inner ",
+            "outer ",
+            "verbatim hole",
+            "raw hole ",
+            "three dollars ",
+            "alias in parens ",
+        ]
+    );
+}
+
+#[test]
+fn csharp_line_ending_recovery_preserves_byte_ranges() {
+    let uri = "untitled:Example".parse().unwrap();
+    for ending in ["\n", "\r", "\r\n", "\u{85}", "\u{2028}", "\u{2029}"] {
+        let source =
+            format!("var @class = \"🚀 unfinished{ending}// First.{ending}'x{ending}// Second.");
+        let comments = parsed("csharp", &uri, &source);
+        assert_eq!(comments.0.len(), 2);
+        for (comment, expected) in comments.0.iter().zip(["// First.", "// Second."]) {
+            let start = source.find(expected).unwrap();
+            assert_eq!(comment.range, start..start + expected.len());
+        }
+    }
+}
+
+#[test]
+fn csharp_recovers_conditionals_without_opening_directives_inside_closed_strings() {
+    for source in [
+        "#if false\ndon't translate the apostrophe.\n\"unfinished\n// Inside.\n#endif\n// Outside.",
+        "#if true\n// Inside.\n#else\nvar s = @\"unclosed\n#endif\n// Outside.",
+        "#if false\n// Inside.\nvar s = \"\"\"\n#if nested\n#endif\n#endif\n// Outside.",
+    ] {
+        assert_eq!(
+            bodies("csharp", source),
+            ["Inside.", "Outside."],
+            "{source}"
+        );
+    }
+    assert_eq!(
+        bodies(
+            "csharp",
+            "#if true\nvar s = \"\"\"\n#endif\n// Hidden.\n\"\"\";\n#endif\n// Outside."
+        ),
+        ["Outside."]
+    );
+}
+
+#[test]
+fn csharp_ends_strings_at_the_end_of_a_known_inactive_branch() {
+    for prefix in ["#if false", "#if Flag\n#elif false"] {
+        for literal in ["@\"unfinished", "$@\"unfinished", "$$\"\"\"\nunfinished"] {
+            let text = format!(
+                "{prefix}\n{literal}\n#if Nested\n#endif\n#endif\nclass C {{ string S = \"https://example.test\"; // Tail.\n}}"
+            );
+            let uri = "file:///Example.cs".parse().unwrap();
+            let comments = parsed("csharp", &uri, &text);
+            assert_eq!(comments.0.len(), 1, "{text}");
+            let start = text.find("// Tail.").unwrap();
+            assert_eq!(comments.0[0].range, start..start + "// Tail.".len());
+        }
+    }
+    assert_eq!(
+        bodies(
+            "csharp",
+            "#if FLAG\n@\"unfinished\n#else\n// Fallback.\n#endif\n// After."
+        ),
+        ["Fallback.", "After."]
+    );
+    assert_eq!(
+        bodies(
+            "csharp",
+            "#if true\nvar s = @\"draft\n#endif\n// Hidden.\n\";\n#endif\n// After."
+        ),
+        ["After."]
+    );
+}
+
+#[test]
+fn csharp_limits_inactive_branch_lexing_to_its_physical_boundary() {
+    for newline in ["\n", "\r\n", "\u{2028}"] {
+        for unfinished in ["'x\\", "\"x\\", "/* draft"] {
+            let text = [
+                "#if false",
+                "/* Closed. */",
+                unfinished,
+                "#endif",
+                "// */",
+                "var s = @\"generated",
+                "#endif",
+                "// Hidden.",
+                "\"; // Tail.",
+            ]
+            .join(newline);
+            assert_eq!(
+                bodies("csharp", &text),
+                ["Closed. ", "*/", "Tail."],
+                "{text}"
+            );
+        }
+    }
+    let text = concat!(
+        "#if false\n@\"\n#if true\n\";\n#endif\n@\"draft\n#endif\n",
+        "class C { string S = \"https://example.test\"; // Tail.\n}",
+    );
+    assert_eq!(bodies("csharp", text), ["Tail."]);
+}
+
+#[test]
+fn csharp_keeps_directives_in_literals_when_false_is_part_of_an_active_condition() {
+    for (opening, closing) in [("@\"", "\""), ("\"\"\"", "\"\"\"")] {
+        let text = format!(
+            "#if false || true\nvar s = {opening}\ngenerated\n#endif\n// Hidden.\n{closing}; // Tail.\n#endif\n// Outside."
+        );
+        assert_eq!(bodies("csharp", &text), ["Tail.", "Outside."], "{text}");
+    }
+}
+
+#[test]
+fn csharp_ignores_urls_in_file_directives_and_a_shebang() {
+    let text = concat!(
+        "#!/usr/bin/env -S dotnet run // hidden\r\n",
+        "#:property PackageProjectUrl=https://example.test\r",
+        "  #:package Test@1.0.0 // hidden\u{85}",
+        "#if true // Visible.\n#endif",
+    );
+    assert_eq!(bodies("csharp", text), ["Visible."]);
+    assert_eq!(bodies("csharp", "\n#!unrecognized // Later."), ["Later."]);
+}
+
+#[test]
+fn csharp_reads_direct_comments_after_message_directives() {
+    for directive in ["region", "warning", "error"] {
+        for space in ["", " ", "\t", "\u{3000}"] {
+            let text = format!("#{directive}{space}// Visible.\n#{directive} Title // hidden");
+            assert_eq!(bodies("csharp", &text), ["Visible."], "{text}");
+        }
+    }
+}
+
+#[test]
+fn csharp_uses_identifier_categories_and_directive_whitespace() {
+    for (suffix, expected) in [
+        ("\u{b7}", &["End."][..]),
+        ("\u{1a}", &["Title.", "End."][..]),
+        ("\u{ad}", &["Title.", "End."][..]),
+        ("\u{37a}", &["Title.", "End."][..]),
+        ("\u{2118}", &["End."][..]),
+        ("\u{feff}", &["Title.", "End."][..]),
+        (r"\u0061", &["Title.", "End."][..]),
+        (r"\x61", &["End."][..]),
+        ("\u{10400}", &["End."][..]),
+    ] {
+        let text = format!("#region{suffix} // Title.\n#endregion\n// End.");
+        assert_eq!(bodies("csharp", &text), expected, "{text:?}");
+    }
+    assert_eq!(
+        bodies(
+            "csharp",
+            "#region\u{1a} Title // hidden\n#endregion\n// End."
+        ),
+        ["End."]
+    );
+    for space in ["\u{feff}", "\u{1a}"] {
+        let text = format!("\n{space}#region Name // hidden\n#endregion\n// End.");
+        assert_eq!(bodies("csharp", &text), ["End."], "{text:?}");
+    }
+}
+
+#[test]
+fn csharp_recovers_at_misplaced_raw_closing_quotes() {
+    for (prefix, delimiter) in [
+        ("", "\"\"\""),
+        ("$", "\"\"\""),
+        ("$$", "\"\"\""),
+        ("", "\"\"\"\""),
+    ] {
+        let text = format!("var s = {prefix}{delimiter}\ntext {delimiter}; // Tail.\n// Next.");
+        assert_eq!(bodies("csharp", &text), ["Tail.", "Next."], "{text}");
+    }
+    let text = "var s = \"\"\"\"\ntext \"\"\" // hidden\n\"\"\"\";\n// Visible.";
+    assert_eq!(bodies("csharp", text), ["Visible."]);
 }
 
 fn bodies(language: &str, text: &str) -> Vec<String> {
@@ -2144,6 +2377,7 @@ fn readers_finish_repeated_pieces_in_seconds() {
     for language in [
         "c",
         "cpp",
+        "csharp",
         "powershell",
         "toml",
         "dockerfile",
@@ -2506,6 +2740,7 @@ fn readers_finish_texts_of_several_repeated_parts_in_seconds() {
         "glsl",
         "fsharp",
         "lean4",
+        "csharp",
     ] {
         for _ in 0..160 {
             let size = (16 + below(49)) << 10;

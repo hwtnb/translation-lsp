@@ -10,9 +10,9 @@ This page describes how the server reads the comments of each language, and the 
 | --- | --- |
 | Rust compiler lexer | Rust |
 | Oxc parser | JavaScript and TypeScript, including scripts in HTML and component files |
-| Tree-sitter grammars | C#, Python |
+| Tree-sitter grammars | Python |
 | `granit-parser` scanner | YAML, including Docker Compose |
-| Server's own readers | C, C++, Go, Java, Kotlin, Swift, Ruby, PHP, HTML, Vue.js, Svelte, Astro, XML, CSS, SCSS, SQL, Lua, Zig, Protocol Buffers, GraphQL, Clojure, Haskell, OCaml, Scala, Dart, Elixir, Terraform, Terraform Vars, HCL, Nix, Prisma, Gleam, Erlang, CMake, GLSL, F#, Lean, JSON, TOML, shell scripts, PowerShell, Dockerfile, makefiles |
+| Server's own readers | C, C++, Go, C#, Java, Kotlin, Swift, Ruby, PHP, HTML, Vue.js, Svelte, Astro, XML, CSS, SCSS, SQL, Lua, Zig, Protocol Buffers, GraphQL, Clojure, Haskell, OCaml, Scala, Dart, Elixir, Terraform, Terraform Vars, HCL, Nix, Prisma, Gleam, Erlang, CMake, GLSL, F#, Lean, JSON, TOML, shell scripts, PowerShell, Dockerfile, makefiles |
 
 When adding comment extraction for a code language, write a reader and compare the comments it finds with those of the language's lexer on real files and generated texts. Where a Tree-sitter grammar is a candidate too, compare its comments and reading time in the same way. Keep the existing lexer for Rust and Oxc for JavaScript and TypeScript.
 
@@ -36,11 +36,11 @@ The server's own readers avoid recursion. Lookahead and backtracking may revisit
 
 | Readers with their own stack |
 | --- |
-| Shell scripts, Dockerfile, Kotlin, Swift, Scala, Dart, Elixir, Ruby, PHP, HCL, Nix, F#, Lean |
+| Shell scripts, Dockerfile, Kotlin, Swift, Scala, Dart, Elixir, Ruby, PHP, HCL, Nix, F#, Lean, C# |
 
 The Ruby reader looks up whether a word is a local variable in one set, whatever the depth of the scopes.
 
-The tests `readers_finish_repeated_pieces_in_seconds` and `readers_finish_texts_of_several_repeated_parts_in_seconds` each time 42 language IDs, including YAML, on repeated pieces of text. Add a new reader to both. The tests cover a selection of inputs, so when changing a reader, check each place that reads back or ahead of the current character.
+The tests `readers_finish_repeated_pieces_in_seconds` and `readers_finish_texts_of_several_repeated_parts_in_seconds` each time 43 language IDs, including YAML, on repeated pieces of text. Add a new reader to both. The tests cover a selection of inputs, so when changing a reader, check each place that reads back or ahead of the current character.
 
 ## Rules of each language
 
@@ -56,11 +56,17 @@ A syntax error that stops the parser hides the comments after it. Code nested mo
 
 ### C#
 
-C# supports `//`, `/* ... */`, `///`, and `/** ... */`. XML documentation is displayed as tagged text in Hover; the model is instructed to retain tags and attributes. There is no XML renderer or structural validation. Comments inside ambiguous syntax-error regions are skipped.
+C# supports `//`, `/* ... */`, `///`, and `/** ... */`. XML documentation is displayed as tagged text in Hover; the model is instructed to retain tags and attributes. There is no XML renderer or structural validation. The reader finds comments with clear delimiters inside syntax errors and in inactive preprocessor branches.
+
+Roslyn reports an unclosed block as a comment. The server stops reading there and leaves out the block, so it does not send an unfinished comment and the rest of the file for translation. For an unclosed multiline string that started in a conditional branch, the reader can resume at a conditional directive once per document. Several separate unclosed multiline strings in branches can hide subsequent comments.
+
+The reader recognizes an inactive branch when an `#if` or `#elif` condition consists solely of `false`. It stops unfinished literals and block comments at that branch boundary. Inside a branch already recognized as inactive, only the outer boundary applies. For example, an unfinished literal in a nested `#if false` can cause code elsewhere in the outer inactive branch to be read as a comment. Active code is unaffected.
+
+Other conditions, including `#if (false)`, `#if !true`, and the `#else` of `#if true`, are treated like conditions with unknown symbols. In those branches, even one unfinished literal can end at a quote outside its branch and cause subsequent code to be read as a comment. A misplaced directive in the middle of a line can also expose a comment, such as `// title` in `var x = 1; #region text // title`.
 
 ### C and C++
 
-C and C++ support ordinary and Doxygen comments (`///`, `//!`, `/**`, `/*!`, including trailing `<` forms). Documentation commands such as `@param` remain in the displayed text. The model is instructed to retain commands and parameter names. Comment markers inside header names in `#include`, `#include_next`, and `#import`, or inside C++ raw strings, are ignored. A digit separator inside a number does not start a character literal.
+C and C++ support ordinary and Doxygen comments (`///`, `//!`, `/**`, `/*!`, including trailing `<` forms). Documentation commands such as `@param` remain in the displayed text. The model is instructed to retain commands and parameter names. Comment markers inside header names in `#include`, `#include_next`, and `#import`, or inside C++ raw strings, are ignored. A digit separator inside a number does not start a character literal. The reader also finds comments inside inactive preprocessor branches.
 
 An unclosed ordinary string or character literal ends at the end of its logical line. An unclosed raw string or block comment hides the rest of the file. Backslash-newline splicing is supported within tokens. Trigraphs and line splices between the two characters of `//`, `/*`, or `*/` are unsupported. The previous Tree-sitter readers also missed delimiters split this way.
 
