@@ -19,7 +19,7 @@ const TAB_TEXT: &str = "タブの訳";
 
 type Editor = (
     Server<AnthropicProvider>,
-    Connection,
+    Transport,
     Connection,
     crossbeam_channel::Receiver<WorkerEvent<KeyId>>,
 );
@@ -56,14 +56,14 @@ fn editor(fixture: &Fixture, settings: Settings) -> Editor {
         },
         document,
     ));
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let server = Server::configured(
         finished,
         provider,
         settings,
         Ui::new(
-            connection.sender.clone(),
+            connection.outbox(),
             UiCapabilities {
                 show_document: true,
                 work_done_progress: true,
@@ -90,7 +90,7 @@ fn line(line: u32) -> Range {
 
 fn execute(
     server: &mut Server<AnthropicProvider>,
-    connection: &Connection,
+    connection: &Transport,
     command: &str,
     argument: Value,
 ) -> Option<Value> {
@@ -109,7 +109,7 @@ fn execute(
 
 fn translate(
     server: &mut Server<AnthropicProvider>,
-    connection: &Connection,
+    connection: &Transport,
     command: &str,
     target: &TranslationTarget,
 ) -> u64 {

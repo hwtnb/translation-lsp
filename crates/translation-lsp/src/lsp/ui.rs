@@ -6,15 +6,14 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use crossbeam_channel::Sender;
-use lsp_server::{Message, Notification, Request, RequestId, Response};
+use lsp_server::{Notification, Request, RequestId, Response};
 use lsp_types::{ClientCapabilities, MessageType};
 use reqwest::Url;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 use uuid::Uuid;
 
-use super::preview::Markup;
+use super::{preview::Markup, transport::Outbox};
 use crate::providers::{ChoiceKind, Interaction, error::Error};
 
 /// The notification that hands a translation to a client that names
@@ -35,7 +34,7 @@ pub(crate) const NO_SETTINGS_FILE: &str =
 /// server loop handles it, is registered in one [`Ui`].
 #[derive(Clone)]
 pub(crate) struct Ui {
-    pub(super) sender: Sender<Message>,
+    sender: Outbox,
     replies: Arc<Mutex<HashMap<RequestId, Waiter>>>,
     pub(super) capabilities: UiCapabilities,
 }
@@ -181,7 +180,7 @@ struct PendingUi {
 }
 
 impl Ui {
-    pub fn new(sender: Sender<Message>, capabilities: UiCapabilities) -> Self {
+    pub fn new(sender: Outbox, capabilities: UiCapabilities) -> Self {
         Self {
             sender,
             replies: Arc::default(),
@@ -357,7 +356,7 @@ impl Ui {
         self.notify(SHOW_TRANSLATION, params)
     }
 
-    fn notify(&self, method: &str, params: Value) -> Result<(), Error> {
+    pub(super) fn notify(&self, method: &str, params: Value) -> Result<(), Error> {
         self.sender
             .send(Notification::new(method.into(), params).into())
             .map_err(|_| Error::failed("The editor disconnected"))
@@ -511,13 +510,13 @@ mod tests {
     fn a_choice_is_sent_as_the_client_shows_it() {
         let (sender, _receiver) = crossbeam_channel::unbounded();
         let named = Ui::new(
-            sender.clone(),
+            sender.clone().into(),
             UiCapabilities {
                 choose: true,
                 ..Default::default()
             },
         );
-        let unnamed = Ui::new(sender, UiCapabilities::default());
+        let unnamed = Ui::new(sender.into(), UiCapabilities::default());
         let message = "First line  \n(second line)";
         let choices = ["One", "Two"];
 

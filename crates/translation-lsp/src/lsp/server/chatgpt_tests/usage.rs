@@ -19,13 +19,13 @@ async fn explicit_translation_recovers_from_usage_pause_through_worker() {
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         provider.clone(),
         Settings::default(),
-        Ui::new(connection.sender.clone(), UiCapabilities::default()),
+        Ui::new(connection.outbox(), UiCapabilities::default()),
     )
     .unwrap();
     let uri: Uri = "file:///retry.rs".parse().unwrap();
@@ -123,13 +123,13 @@ async fn unrelated_hover_is_null_when_translation_authorization_is_unavailable()
             format!("{}/v1", fixture.base),
             "synthetic-model".into(),
         );
-        let (connection, _client) = Connection::memory();
+        let (connection, _client) = Transport::memory();
         let (finished, _completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
             provider,
             Settings::default(),
-            Ui::new(connection.sender.clone(), UiCapabilities::default()),
+            Ui::new(connection.outbox(), UiCapabilities::default()),
         )
         .unwrap();
         if state == "administration" {

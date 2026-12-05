@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use lsp_server::{Notification, RequestId, Response};
+use lsp_server::{RequestId, Response};
 use lsp_types::ProgressToken;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -268,10 +268,7 @@ impl Activity {
     }
 
     fn notify(&self, method: &str, params: Value) {
-        let _ = self
-            .ui
-            .sender
-            .send(Notification::new(method.into(), params).into());
+        let _ = self.ui.notify(method, params);
     }
 }
 
@@ -289,7 +286,10 @@ mod tests {
             server_status: status,
             ..Default::default()
         };
-        (Activity::new(Ui::new(sender, capabilities)), receiver)
+        (
+            Activity::new(Ui::new(sender.into(), capabilities)),
+            receiver,
+        )
     }
 
     fn create(receiver: &Receiver<Message>) -> Request {

@@ -107,14 +107,14 @@ async fn explicit_preview_reports_admission_refresh_and_stream_failures() {
             format!("{}/v1", fixture.base),
             "synthetic-model".into(),
         );
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
             provider,
             Settings::default(),
             Ui::new(
-                connection.sender.clone(),
+                connection.outbox(),
                 UiCapabilities {
                     show_document: true,
                     ..Default::default()
@@ -216,14 +216,14 @@ async fn chatgpt_worker_never_caches_failed_compact_streams() {
             format!("{}/v1", fixture.base),
             "synthetic-model".into(),
         );
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
             provider.clone(),
             Settings::default(),
             Ui::new(
-                connection.sender.clone(),
+                connection.outbox(),
                 UiCapabilities {
                     show_document: true,
                     ..Default::default()
@@ -330,7 +330,7 @@ async fn chatgpt_worker_drops_outbound_on_cancel_deadline_edit_and_shutdown() {
             format!("{}/v1", fixture.base),
             "synthetic-model".into(),
         );
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
@@ -340,7 +340,7 @@ async fn chatgpt_worker_drops_outbound_on_cancel_deadline_edit_and_shutdown() {
                 ..Default::default()
             },
             Ui::new(
-                connection.sender.clone(),
+                connection.outbox(),
                 UiCapabilities {
                     show_document: true,
                     ..Default::default()

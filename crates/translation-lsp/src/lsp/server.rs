@@ -33,7 +33,9 @@ use std::{
 
 use crossbeam_channel::{RecvTimeoutError, Sender, after, bounded, never, select};
 use futures_util::{StreamExt, stream};
-use lsp_server::{Connection, ErrorCode, Message, Request, RequestId, Response, ResponseError};
+#[cfg(test)]
+use lsp_server::Connection;
+use lsp_server::{ErrorCode, Message, Request, RequestId, Response, ResponseError};
 #[cfg(test)]
 use lsp_types::CodeLens;
 use lsp_types::{
@@ -93,6 +95,7 @@ use super::{
         files::PreviewFiles,
         header, label_shown, plain_text, shown,
     },
+    transport::{Transport, start_stdio},
     ui::{Answers, Purpose, Ui, UiCapabilities},
 };
 
@@ -146,7 +149,7 @@ struct TranslationTarget {
 
 /// A CodeLens with a command that is ready to run.
 #[derive(Serialize)]
-struct LensItem {
+pub(super) struct LensItem {
     range: Range,
     command: LensCommand,
 }
@@ -228,7 +231,7 @@ struct Server<P: TranslationProvider> {
 
 pub fn run_stdio() -> ServerResult<()> {
     let options = MockOptions::from_args()?;
-    let (connection, io_threads) = Connection::stdio();
+    let (connection, io_threads) = start_stdio();
     let result = serve(
         &connection,
         options,
@@ -248,7 +251,7 @@ pub fn run_stdio() -> ServerResult<()> {
 /// pass directories of their own, so that none reads the key or the
 /// translations of the user.
 fn serve(
-    connection: &Connection,
+    connection: &Transport,
     options: MockOptions,
     key_directory: Result<PathBuf, CredentialError>,
     cache_directory: Option<PathBuf>,
@@ -264,7 +267,7 @@ fn serve(
             );
         })?;
     let ui = Ui::new(
-        connection.sender.clone(),
+        connection.outbox(),
         UiCapabilities::from(&params.capabilities),
     );
     let initialized = match settings.provider {
@@ -382,7 +385,7 @@ fn serve(
 }
 
 /// Waits for `initialize`. Request parameters never enter startup diagnostics.
-fn wait_for_initialize(connection: &Connection) -> ServerResult<(RequestId, Value)> {
+fn wait_for_initialize(connection: &Transport) -> ServerResult<(RequestId, Value)> {
     loop {
         match connection.receiver.recv()? {
             Message::Request(request) if request.method == Initialize::METHOD => {
@@ -390,7 +393,7 @@ fn wait_for_initialize(connection: &Connection) -> ServerResult<(RequestId, Valu
             }
             Message::Request(Request { id, method, .. }) => {
                 let message = format!("expected initialize request, got request {method} ({id})");
-                connection.sender.send(
+                connection.send(
                     Response::new_err(id, ErrorCode::ServerNotInitialized as i32, message).into(),
                 )?;
             }
@@ -407,7 +410,7 @@ fn wait_for_initialize(connection: &Connection) -> ServerResult<(RequestId, Valu
 
 /// Sends the initialization result and waits for the `initialized` notification.
 fn finish_initialize(
-    connection: &Connection,
+    connection: &Transport,
     id: RequestId,
     initialized: InitializeResult,
 ) -> ServerResult<()> {
@@ -415,7 +418,7 @@ fn finish_initialize(
         id,
         response_result: Ok(serde_json::to_value(initialized)?),
     };
-    connection.sender.send(response.into())?;
+    connection.send(response.into())?;
     match connection.receiver.recv()? {
         Message::Notification(notification) if notification.method == Initialized::METHOD => Ok(()),
         message => Err(unexpected_initialization_message(
@@ -445,10 +448,8 @@ const EXIT_WAIT: Duration = Duration::from_secs(30);
 /// a response that comes between them is dropped: the client may answer a
 /// request of the server, such as a choice that it closed as it stopped,
 /// after it sent `shutdown`. Any other message is an error.
-fn wait_for_exit(connection: &Connection, shutdown: &Request) -> ServerResult<()> {
-    let _ = connection
-        .sender
-        .send(Response::new_ok(shutdown.id.clone(), ()).into());
+fn wait_for_exit(connection: &Transport, shutdown: &Request) -> ServerResult<()> {
+    let _ = connection.send(Response::new_ok(shutdown.id.clone(), ()).into());
     let deadline = Instant::now() + EXIT_WAIT;
     loop {
         match connection.receiver.recv_deadline(deadline) {
@@ -564,7 +565,7 @@ pub(crate) fn capabilities<P: TranslationProvider>() -> InitializeResult {
 /// `cache_directory` is where `disk_cache` keeps translations, if there is
 /// one.
 pub(crate) fn serve_initialized<P: TranslationProvider>(
-    connection: &Connection,
+    connection: &Transport,
     settings: Settings,
     ui: Ui,
     provider: P,
@@ -661,7 +662,7 @@ impl Server<MockProvider> {
             finished,
             MockProvider::new(options),
             settings,
-            Ui::new(sender, UiCapabilities::default()),
+            Ui::new(sender.into(), UiCapabilities::default()),
         )
     }
 }
@@ -677,7 +678,7 @@ impl<P: TranslationProvider> Server<P> {
             finished,
             provider,
             Settings::default(),
-            Ui::new(sender, UiCapabilities::default()),
+            Ui::new(sender.into(), UiCapabilities::default()),
         )
     }
 
@@ -883,7 +884,7 @@ impl<P: TranslationProvider> Server<P> {
         Ok(context)
     }
 
-    fn request(&mut self, connection: &Connection, request: Request) -> ServerResult<()> {
+    fn request(&mut self, connection: &Transport, request: Request) -> ServerResult<()> {
         let received = Instant::now();
         self.expire(connection)?;
         let command = request.method == ExecuteCommand::METHOD;
@@ -904,13 +905,16 @@ impl<P: TranslationProvider> Server<P> {
                 .map_err(|error| error.message)?;
             return Ok(());
         }
+        if request.method == CodeLensRequest::METHOD {
+            return match parse(request.params).and_then(|params| self.collect_code_lenses(params)) {
+                Ok(items) => Ok(connection.send_code_lenses(id, items)?),
+                Err(error) => respond(connection, id, Err(error)),
+            };
+        }
         let result = match request.method.as_str() {
             CodeActionRequest::METHOD => parse(request.params)
                 .and_then(|params| self.code_actions(params))
                 .and_then(to_value)
-                .map(Some),
-            CodeLensRequest::METHOD => parse(request.params)
-                .and_then(|params| self.code_lens_response(params))
                 .map(Some),
             HoverRequest::METHOD => {
                 parse(request.params).and_then(|params| self.hover(id.clone(), params))
@@ -1100,15 +1104,10 @@ impl<P: TranslationProvider> Server<P> {
         Ok(translations)
     }
 
-    /// Converts the document's CodeLenses to the LSP result in one pass.
-    fn code_lens_response(&mut self, params: CodeLensParams) -> RequestResult<Value> {
-        to_value(self.collect_code_lenses(params)?)
-    }
-
     /// Reads the same response through the LSP types for server tests.
     #[cfg(test)]
     fn code_lenses(&mut self, params: CodeLensParams) -> RequestResult<Vec<CodeLens>> {
-        parse(self.code_lens_response(params)?)
+        parse(to_value(self.collect_code_lenses(params)?)?)
     }
 
     /// The CodeLenses of a document. Markdown and Plain Text get the menu on
@@ -1378,7 +1377,7 @@ impl<P: TranslationProvider> Server<P> {
 
     fn notification(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         notification: lsp_server::Notification,
     ) -> ServerResult<()> {
         let result: RequestResult<()> = (|| {
@@ -1567,7 +1566,7 @@ fn failure(code: ErrorCode, message: &str) -> ResponseError {
 }
 
 fn respond(
-    connection: &Connection,
+    connection: &Transport,
     id: RequestId,
     result: RequestResult<Value>,
 ) -> ServerResult<()> {
@@ -1575,7 +1574,7 @@ fn respond(
         id,
         response_result: result,
     };
-    connection.sender.send(response.into())?;
+    connection.send(response.into())?;
     Ok(())
 }
 

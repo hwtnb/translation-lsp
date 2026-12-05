@@ -1,12 +1,12 @@
 use super::{symbol_hover::answer_nothing, *};
 
 impl<P: TranslationProvider> Server<P> {
-    pub(super) fn expire(&mut self, connection: &Connection) -> ServerResult<()> {
+    pub(super) fn expire(&mut self, connection: &Transport) -> ServerResult<()> {
         self.expire_work(connection)?;
         self.schedule_ready()
     }
 
-    pub(super) fn expire_work(&mut self, connection: &Connection) -> ServerResult<()> {
+    pub(super) fn expire_work(&mut self, connection: &Transport) -> ServerResult<()> {
         self.preview_files.expire(&self.ui);
         let now = Instant::now();
         let tickets: Vec<_> = self
@@ -48,7 +48,7 @@ impl<P: TranslationProvider> Server<P> {
 
     pub(super) fn cancel_range(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         ticket: u64,
         code: ErrorCode,
     ) -> RequestResult<()> {
@@ -69,7 +69,7 @@ impl<P: TranslationProvider> Server<P> {
     /// Cancels every translation and its Hover waiters, for `Cancel all
     /// translations`. Account operations and tabs being opened go on, and the
     /// current selection waits for its next change.
-    pub(super) fn cancel_translations(&mut self, connection: &Connection) -> RequestResult<()> {
+    pub(super) fn cancel_translations(&mut self, connection: &Transport) -> RequestResult<()> {
         self.suppress_selection();
         self.clear_problem();
         for id in self.scheduler.stop_all() {
@@ -78,7 +78,7 @@ impl<P: TranslationProvider> Server<P> {
         self.stop_symbol_hovers(connection)
     }
 
-    pub(super) fn invalidate(&mut self, connection: &Connection, uri: &Uri) -> RequestResult<()> {
+    pub(super) fn invalidate(&mut self, connection: &Transport, uri: &Uri) -> RequestResult<()> {
         self.cache.remove_document(uri);
         if self
             .previous_selection
@@ -112,7 +112,7 @@ impl<P: TranslationProvider> Server<P> {
 
     /// Cancels all work, for shutdown and account changes: translations,
     /// account operations, tabs being opened, and the current selection.
-    pub(super) fn cancel_all_work(&mut self, connection: &Connection) -> ServerResult<()> {
+    pub(super) fn cancel_all_work(&mut self, connection: &Transport) -> ServerResult<()> {
         self.preview_files.cancel_all(&self.ui);
         self.clear_problem();
         self.retire_selection();
@@ -141,7 +141,7 @@ impl<P: TranslationProvider> Server<P> {
     /// Stops an account operation, refusing the request it answers, if any.
     fn cancel_administration(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         ticket: u64,
         code: ErrorCode,
     ) -> RequestResult<()> {
@@ -153,7 +153,6 @@ impl<P: TranslationProvider> Server<P> {
             return Ok(());
         };
         connection
-            .sender
             .send(
                 Response {
                     id,
@@ -166,7 +165,7 @@ impl<P: TranslationProvider> Server<P> {
 
     pub(super) fn cancel(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         id: &RequestId,
         code: ErrorCode,
     ) -> RequestResult<()> {
@@ -188,17 +187,12 @@ impl<P: TranslationProvider> Server<P> {
 }
 
 /// Answers a Hover waiter whose translation will not come.
-fn refuse_translation(
-    connection: &Connection,
-    id: RequestId,
-    code: ErrorCode,
-) -> RequestResult<()> {
+fn refuse_translation(connection: &Transport, id: RequestId, code: ErrorCode) -> RequestResult<()> {
     let response = Response {
         id,
         response_result: Err(failure(code, "Translation canceled or document changed")),
     };
     connection
-        .sender
         .send(response.into())
         .map_err(|_| failure(ErrorCode::InternalError, "Client disconnected"))
 }

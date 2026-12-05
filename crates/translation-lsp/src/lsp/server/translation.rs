@@ -261,7 +261,7 @@ impl<P: TranslationProvider> Server<P> {
 
     pub(super) fn finish(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         completion: Finished<P::Context>,
     ) -> ServerResult<()> {
         let ticket = completion.ticket();
@@ -288,7 +288,7 @@ impl<P: TranslationProvider> Server<P> {
 
     fn finish_translation(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         completion: Completion<Translated<P::Context>>,
         keys: Vec<Key>,
     ) -> ServerResult<()> {
@@ -368,7 +368,7 @@ impl<P: TranslationProvider> Server<P> {
     /// gives the ready message or opens the tab when it completes.
     fn complete_same_language(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         ticket: u64,
         work: &Translation<P::Context>,
         context: P::Context,
@@ -415,7 +415,7 @@ impl<P: TranslationProvider> Server<P> {
 
     pub(super) fn complete(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         ticket: u64,
         work: &Translation<P::Context>,
         result: RequestResult<Preview<P::Context>>,

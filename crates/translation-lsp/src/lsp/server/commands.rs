@@ -188,7 +188,7 @@ impl<P: TranslationProvider> Server<P> {
     /// answered later.
     pub(super) fn execute_command(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         id: RequestId,
         params: ExecuteCommandParams,
     ) -> RequestResult<Option<Value>> {
@@ -198,7 +198,7 @@ impl<P: TranslationProvider> Server<P> {
     /// Runs a command as things are now, from a request or a menu.
     pub(super) fn run_command(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         caller: Caller,
         params: ExecuteCommandParams,
     ) -> RequestResult<Option<Value>> {

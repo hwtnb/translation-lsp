@@ -24,14 +24,14 @@ async fn document_pipeline_opens_large_translation_and_does_not_publish_oversize
         let settings =
             Settings::from_options(Some(json!({"translation_limits":{"output_kib":limit}})))
                 .unwrap();
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
             provider,
             settings,
             Ui::new(
-                connection.sender.clone(),
+                connection.outbox(),
                 UiCapabilities {
                     show_document: true,
                     ..Default::default()

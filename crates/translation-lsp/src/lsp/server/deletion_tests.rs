@@ -8,20 +8,20 @@ const COMMENT: &str = "// Retry only if the remote service\n// reports a tempora
 
 struct Editor<P: TranslationProvider = MockProvider> {
     server: Server<P>,
-    connection: Connection,
+    connection: Transport,
     client: Connection,
     events: Receiver<WorkerEvent<P::Context>>,
 }
 
 impl<P: TranslationProvider> Editor<P> {
     fn new(provider: P, settings: Settings) -> Self {
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, events) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let server = Server::configured(
             finished,
             provider,
             settings,
-            Ui::new(connection.sender.clone(), UiCapabilities::default()),
+            Ui::new(connection.outbox(), UiCapabilities::default()),
         )
         .unwrap();
         Self {

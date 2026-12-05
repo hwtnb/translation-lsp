@@ -49,13 +49,13 @@ async fn manual_selections_send_the_selected_bytes_in_code_plain_text_and_markdo
             format!("{}/v1", fixture.base),
             "synthetic-model".into(),
         );
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
             provider,
             Settings::default(),
-            Ui::new(connection.sender.clone(), UiCapabilities::default()),
+            Ui::new(connection.outbox(), UiCapabilities::default()),
         )
         .unwrap();
         let uri: Uri = "file:///selection.rs".parse().unwrap();
@@ -125,13 +125,13 @@ async fn hover_limits_control_actions_background_and_manual_admission() {
             json!({"translation_limits":{"input_kib":{"hover":kib}}}),
         ))
         .unwrap();
-        let (connection, _client) = Connection::memory();
+        let (connection, _client) = Transport::memory();
         let (finished, _completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
             provider,
             settings,
-            Ui::new(connection.sender.clone(), UiCapabilities::default()),
+            Ui::new(connection.outbox(), UiCapabilities::default()),
         )
         .unwrap();
         let uri: Uri = "file:///sized.md".parse().unwrap();
@@ -202,13 +202,13 @@ async fn configured_auto_toggle_keeps_non_ja_manual_and_comment_translation() {
             "provider":{"name":"chatgpt","model":"synthetic-model"}
         })))
         .unwrap();
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
             provider,
             settings,
-            Ui::new(connection.sender.clone(), UiCapabilities::default()),
+            Ui::new(connection.outbox(), UiCapabilities::default()),
         )
         .unwrap();
         let uri: Uri = "file:///configured-en.md".parse().unwrap();
@@ -397,7 +397,7 @@ fn response_calls(fixture: &Fixture) -> usize {
         .count()
 }
 
-fn open_parallel(server: &mut Server<ChatGptProvider>, connection: &Connection) -> Vec<Uri> {
+fn open_parallel(server: &mut Server<ChatGptProvider>, connection: &Transport) -> Vec<Uri> {
     (0..4)
         .map(|index| {
             let uri: Uri = format!("file:///parallel-{index}.rs").parse().unwrap();
@@ -528,7 +528,7 @@ async fn documentation_comments_reach_http_and_return_translated_hover() {
             format!("{}/v1", fixture.base),
             "synthetic-model".into(),
         );
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::new_with_provider(finished, provider).unwrap();
         let uri: Uri = "file:///Example.cs".parse().unwrap();
@@ -603,7 +603,7 @@ async fn range_server(
 ) -> (
     Fixture,
     Server<ChatGptProvider>,
-    Connection,
+    Transport,
     Connection,
     crossbeam_channel::Receiver<WorkerEvent<AccountKey>>,
     Uri,
@@ -616,14 +616,14 @@ async fn range_server(
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         provider,
         settings,
         Ui::new(
-            connection.sender.clone(),
+            connection.outbox(),
             UiCapabilities {
                 show_document: true,
                 ..Default::default()

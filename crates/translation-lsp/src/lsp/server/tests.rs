@@ -21,6 +21,52 @@ use crate::{
     store::Identity,
 };
 
+#[test]
+fn code_lens_body_matches_a_response_built_with_value() {
+    let uri: Uri = "file:///a%20b.rs".parse().unwrap();
+    let range = Range::new(Position::new(0, 4), Position::new(1, 2));
+    let (transport, client) = Transport::memory();
+
+    for id in [
+        RequestId::from(42),
+        RequestId::from("日本語\"\\\n".to_owned()),
+    ] {
+        let items = vec![
+            lens(
+                range,
+                "翻訳".into(),
+                LENS_TRANSLATE_COMMAND,
+                Some([LensArgument::Target(TranslationTarget {
+                    uri: uri.clone(),
+                    version: 3,
+                    session: 19,
+                    range,
+                    target_language: "ja".into(),
+                })]),
+            ),
+            lens(
+                range,
+                "Cancel".into(),
+                CANCEL_COMMAND,
+                Some([LensArgument::Ticket(u64::MAX)]),
+            ),
+            lens(
+                range,
+                "Menu".into(),
+                MENU_COMMAND,
+                Some([LensArgument::Document(uri.clone())]),
+            ),
+            lens(range, "Settings".into(), SETTINGS_COMMAND, None),
+        ];
+        let expected = to_value(Response::new_ok(id.clone(), &items)).unwrap();
+        transport.send_code_lenses(id, items).unwrap();
+        assert_eq!(
+            to_value(client.receiver.try_recv().unwrap()).unwrap(),
+            expected
+        );
+    }
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn worker_keeps_non_send_futures_and_one_independent_admin_slot() {
     #[derive(Clone)]
@@ -74,8 +120,8 @@ async fn worker_keeps_non_send_futures_and_one_independent_admin_slot() {
     let (jobs, received_jobs) = queue::channel(4);
     let (administrations, received_admin) = queue::channel(2);
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
-    let (connection, _client) = Connection::memory();
-    let ui = Ui::new(connection.sender.clone(), UiCapabilities::default());
+    let (connection, _client) = Transport::memory();
+    let ui = Ui::new(connection.outbox(), UiCapabilities::default());
     let mut stops = Vec::new();
     for ticket in 0..6 {
         let (stop, deadline) = watch::channel(Some(Instant::now() + Duration::from_secs(5)));
@@ -179,7 +225,7 @@ fn a_code_lens_cuts_the_term_and_first_meaning_of_an_entry_as_it_cuts_a_translat
 
 #[test]
 fn the_cache_keeps_only_as_much_of_an_entry_line_as_its_code_lens_shows() {
-    let (connection, _client) = Connection::memory();
+    let (connection, _client) = Transport::memory();
     let (finished, _completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::new(
         MockOptions {
@@ -277,7 +323,7 @@ fn generic_worker_receives_comment_bodies_and_adjacent_blocks_take_precedence() 
     let (record, recorded) = bounded(1);
     let (completed, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::new_with_provider(completed, RecordingProvider(record)).unwrap();
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let uri: Uri = "file:///unsaved.rs".parse().unwrap();
     let source = concat!(
         "  //\t`id` 🚀  \r\n",
@@ -359,7 +405,7 @@ fn generic_worker_receives_comment_bodies_and_adjacent_blocks_take_precedence() 
 }
 #[test]
 fn stale_completion_ticket_cannot_answer_a_reused_hover_request_id() {
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, _completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::new(
         MockOptions {
@@ -533,13 +579,13 @@ fn provider_capabilities_drive_commands_and_account_actions() {
             SETTINGS_COMMAND
         ]
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         OtherProvider,
         Settings::default(),
-        Ui::new(connection.sender.clone(), UiCapabilities::default()),
+        Ui::new(connection.outbox(), UiCapabilities::default()),
     )
     .unwrap();
     server.documents.insert(

@@ -19,17 +19,17 @@ fn server<P: TranslationProvider>(
     provider: P,
 ) -> (
     Server<P>,
-    Connection,
+    Transport,
     Connection,
     crossbeam_channel::Receiver<WorkerEvent<P::Context>>,
 ) {
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let server = Server::configured(
         finished,
         provider,
         Settings::default(),
-        Ui::new(connection.sender.clone(), UiCapabilities::default()),
+        Ui::new(connection.outbox(), UiCapabilities::default()),
     )
     .unwrap();
     (server, connection, client, completions)

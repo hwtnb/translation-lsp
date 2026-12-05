@@ -50,7 +50,7 @@ impl<P: TranslationProvider> Server<P> {
 
     pub(super) fn finish_administration(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         completion: Completion<Administered>,
     ) -> ServerResult<()> {
         let Some(operation) = self.administrations.remove(&completion.ticket) else {
@@ -91,7 +91,7 @@ impl<P: TranslationProvider> Server<P> {
     /// any, when it finishes.
     pub(super) fn start_administration(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         request: Option<RequestId>,
         task: Task<P::Context>,
     ) -> RequestResult<Option<Value>> {

@@ -20,7 +20,7 @@ const OPEN_SETTINGS: &str = "Open Zed settings file";
 
 struct Editor {
     server: Server<MockProvider>,
-    connection: Connection,
+    connection: Transport,
     client: Connection,
     events: Receiver<WorkerEvent<MockContext>>,
     uri: Uri,
@@ -37,13 +37,13 @@ impl Editor {
 
     /// A server with the comment open, for an editor with `capabilities`.
     fn with(capabilities: UiCapabilities) -> Self {
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, events) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
             MockProvider::default(),
             Settings::default(),
-            Ui::new(connection.sender.clone(), capabilities),
+            Ui::new(connection.outbox(), capabilities),
         )
         .unwrap();
         let uri: Uri = "file:///menu.rs".parse().unwrap();

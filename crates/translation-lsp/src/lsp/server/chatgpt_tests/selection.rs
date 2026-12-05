@@ -19,14 +19,14 @@ async fn markdown_repeated_selections_report_failure_and_recover_manually() {
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         provider,
         Settings::default(),
         Ui::new(
-            connection.sender.clone(),
+            connection.outbox(),
             UiCapabilities {
                 server_status: true,
                 ..Default::default()
@@ -144,14 +144,14 @@ async fn automatic_selection_excludes_code_whitespace_non_markdown_and_ineligibl
             format!("{}/v1", fixture.base),
             "synthetic-model".into(),
         );
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
             provider,
             Settings::default(),
             Ui::new(
-                connection.sender.clone(),
+                connection.outbox(),
                 UiCapabilities {
                     show_document: true,
                     ..Default::default()
@@ -193,14 +193,14 @@ async fn automatic_selection_uses_document_code_context_and_sends_only_selected_
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         provider,
         Settings::default(),
         Ui::new(
-            connection.sender.clone(),
+            connection.outbox(),
             UiCapabilities {
                 show_document: true,
                 ..Default::default()
@@ -364,10 +364,10 @@ async fn live_loop_starts_after_stability_and_settings_dismissal_preserves_backg
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let server = thread::spawn(move || {
         let ui = Ui::new(
-            connection.sender.clone(),
+            connection.outbox(),
             UiCapabilities {
                 show_document: true,
                 ..Default::default()

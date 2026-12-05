@@ -26,14 +26,14 @@ async fn activity_problem_survives_busy_store_and_clears_confirmed_external_inva
             format!("{}/v1", fixture.base),
             "synthetic-model".into(),
         );
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
             provider,
             Settings::default(),
             Ui::new(
-                connection.sender.clone(),
+                connection.outbox(),
                 UiCapabilities {
                     server_status: true,
                     ..Default::default()
@@ -113,14 +113,14 @@ async fn activity_keeps_background_owner_after_hover_expiry_and_allows_token_ref
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         provider.clone(),
         Settings::default(),
         Ui::new(
-            connection.sender.clone(),
+            connection.outbox(),
             UiCapabilities {
                 work_done_progress: true,
                 server_status: true,

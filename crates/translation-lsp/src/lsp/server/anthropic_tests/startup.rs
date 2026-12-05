@@ -18,7 +18,7 @@ struct Client {
 
 impl Client {
     fn start(directory: &Path) -> Self {
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let directory = directory.to_owned();
         let server =
             thread::spawn(move || serve(&connection, MockOptions::default(), Ok(directory), None));

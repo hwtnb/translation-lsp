@@ -236,7 +236,7 @@ impl Drop for Scratch {
 
 struct Editor {
     server: Server<Counter>,
-    connection: Connection,
+    connection: Transport,
     client: Connection,
     events: Receiver<WorkerEvent<u32>>,
     next_id: i32,
@@ -258,13 +258,13 @@ impl Editor {
         directory: Option<PathBuf>,
         capabilities: UiCapabilities,
     ) -> Self {
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, events) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let server = Server::start(
             finished,
             provider,
             Settings::from_options(Some(settings)).unwrap(),
-            Ui::new(connection.sender.clone(), capabilities),
+            Ui::new(connection.outbox(), capabilities),
             directory,
         )
         .unwrap();

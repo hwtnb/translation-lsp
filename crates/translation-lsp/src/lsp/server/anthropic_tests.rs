@@ -32,7 +32,7 @@ fn server(
     settings: Settings,
 ) -> (
     Server<AnthropicProvider>,
-    Connection,
+    Transport,
     Connection,
     crossbeam_channel::Receiver<WorkerEvent<KeyId>>,
 ) {
@@ -46,17 +46,17 @@ fn server_for(
     capabilities: UiCapabilities,
 ) -> (
     Server<AnthropicProvider>,
-    Connection,
+    Transport,
     Connection,
     crossbeam_channel::Receiver<WorkerEvent<KeyId>>,
 ) {
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let server = Server::configured(
         finished,
         provider,
         settings,
-        Ui::new(connection.sender.clone(), capabilities),
+        Ui::new(connection.outbox(), capabilities),
     )
     .unwrap();
     (server, connection, client, completions)

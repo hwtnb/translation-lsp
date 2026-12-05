@@ -23,7 +23,7 @@ async fn two_http_translations_run_while_other_documents_stay_queued() {
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut settings = Settings::default();
     settings.translation_limits.work.automatic = 5;
@@ -31,7 +31,7 @@ async fn two_http_translations_run_while_other_documents_stay_queued() {
         finished,
         provider,
         settings,
-        Ui::new(connection.sender.clone(), UiCapabilities::default()),
+        Ui::new(connection.outbox(), UiCapabilities::default()),
     )
     .unwrap();
     let mut uris = Vec::new();
@@ -162,13 +162,13 @@ async fn parallel_retirement_refills_slots_without_caching_retired_work() {
             format!("{}/v1", fixture.base),
             "synthetic-model".into(),
         );
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
             provider,
             Settings::default(),
-            Ui::new(connection.sender.clone(), UiCapabilities::default()),
+            Ui::new(connection.outbox(), UiCapabilities::default()),
         )
         .unwrap();
         let uris = open_parallel(&mut server, &connection);
@@ -336,7 +336,7 @@ async fn parallel_account_change_and_shutdown_retire_all_jobs() {
             format!("{}/v1", fixture.base),
             "synthetic-model".into(),
         );
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut settings = Settings::default();
         settings.translation_limits.work.automatic = 4;
@@ -344,7 +344,7 @@ async fn parallel_account_change_and_shutdown_retire_all_jobs() {
             finished,
             provider,
             settings,
-            Ui::new(connection.sender.clone(), UiCapabilities::default()),
+            Ui::new(connection.outbox(), UiCapabilities::default()),
         )
         .unwrap();
         server.settings.translation_limits.work.documents = 2;
@@ -425,13 +425,13 @@ async fn cached_translation_survives_store_lock_but_not_reauthorization() {
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         provider.clone(),
         Settings::default(),
-        Ui::new(connection.sender.clone(), UiCapabilities::default()),
+        Ui::new(connection.outbox(), UiCapabilities::default()),
     )
     .unwrap();
     let uri: Uri = "file:///cached.rs".parse().unwrap();
@@ -547,7 +547,7 @@ async fn fast_finishes_refill_slots_and_admit_new_work_without_read_lock_failure
     for round in 0..10 {
         let tail = Arc::new(StreamTailGate::default());
         fixture.state.lock().unwrap().stream_tail_gate = Some(tail.clone());
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut settings = Settings::default();
         settings.translation_limits.work.automatic = 4;
@@ -555,7 +555,7 @@ async fn fast_finishes_refill_slots_and_admit_new_work_without_read_lock_failure
             finished,
             provider.clone(),
             settings,
-            Ui::new(connection.sender.clone(), UiCapabilities::default()),
+            Ui::new(connection.outbox(), UiCapabilities::default()),
         )
         .unwrap();
         let uris = open_parallel(&mut server, &connection);
@@ -615,7 +615,7 @@ async fn parallel_incomplete_streams_do_not_cache_and_release_slots() {
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut settings = Settings::default();
     settings.translation_limits.work.automatic = 4;
@@ -623,7 +623,7 @@ async fn parallel_incomplete_streams_do_not_cache_and_release_slots() {
         finished,
         provider,
         settings,
-        Ui::new(connection.sender.clone(), UiCapabilities::default()),
+        Ui::new(connection.outbox(), UiCapabilities::default()),
     )
     .unwrap();
     let uris = open_parallel(&mut server, &connection);
@@ -692,7 +692,7 @@ async fn canceled_queued_jobs_release_capacity_while_active_requests_keep_runnin
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut settings = Settings::default();
     settings.translation_limits.work.automatic = 4;
@@ -700,7 +700,7 @@ async fn canceled_queued_jobs_release_capacity_while_active_requests_keep_runnin
         finished,
         provider,
         settings,
-        Ui::new(connection.sender.clone(), UiCapabilities::default()),
+        Ui::new(connection.outbox(), UiCapabilities::default()),
     )
     .unwrap();
     let uris = open_parallel(&mut server, &connection);

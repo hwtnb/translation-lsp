@@ -157,7 +157,7 @@ impl<P: TranslationProvider> Server<P> {
     /// Runs the action selected on a card that is still open.
     pub(super) fn card_response(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         response: Response,
     ) -> ServerResult<()> {
         let Some((card, answers)) = self.cards.remove(&response.id) else {
@@ -213,7 +213,7 @@ impl<P: TranslationProvider> Server<P> {
 
     /// Restores the configured automatic features or turns them off. Turning
     /// them off cancels translations requested only by those features.
-    pub(super) fn set_automatic(&mut self, connection: &Connection, on: bool) -> RequestResult<()> {
+    pub(super) fn set_automatic(&mut self, connection: &Transport, on: bool) -> RequestResult<()> {
         self.settings.features.pause_automatic(!on);
         self.ui.refresh_lenses().map_err(provider_failure)?;
         if on {

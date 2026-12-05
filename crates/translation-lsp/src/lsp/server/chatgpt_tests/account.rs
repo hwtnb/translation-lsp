@@ -18,14 +18,14 @@ async fn activity_cancellation_leaves_the_account_picker_open() {
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         provider,
         Settings::default(),
         Ui::new(
-            connection.sender.clone(),
+            connection.outbox(),
             UiCapabilities {
                 show_document: true,
                 work_done_progress: true,
@@ -135,13 +135,13 @@ async fn administration_reports_admission_worker_and_deadline_failures_but_not_c
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         provider,
         Settings::default(),
-        Ui::new(connection.sender.clone(), UiCapabilities::default()),
+        Ui::new(connection.outbox(), UiCapabilities::default()),
     )
     .unwrap();
     server
@@ -230,14 +230,14 @@ async fn chatgpt_worker_coalesces_and_invalidates_completed_cache_on_account_cha
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         provider,
         Settings::default(),
         Ui::new(
-            connection.sender.clone(),
+            connection.outbox(),
             UiCapabilities {
                 show_document: true,
                 ..Default::default()
@@ -350,14 +350,14 @@ async fn account_picker_filters_states_and_closing_it_has_no_effects() {
             format!("{}/v1", fixture.base),
             "synthetic-model".into(),
         );
-        let (connection, client) = Connection::memory();
+        let (connection, client) = Transport::memory();
         let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
         let mut server = Server::configured(
             finished,
             provider,
             Settings::default(),
             Ui::new(
-                connection.sender.clone(),
+                connection.outbox(),
                 UiCapabilities {
                     show_document: true,
                     ..Default::default()
@@ -442,14 +442,14 @@ async fn account_picker_dispatches_only_the_selected_command() {
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         provider,
         Settings::default(),
         Ui::new(
-            connection.sender.clone(),
+            connection.outbox(),
             UiCapabilities {
                 show_document: true,
                 ..Default::default()
@@ -555,14 +555,14 @@ async fn candidates_follow_auth_transitions_without_http_or_store_writes() {
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         provider,
         Settings::default(),
         Ui::new(
-            connection.sender.clone(),
+            connection.outbox(),
             UiCapabilities {
                 show_document: true,
                 ..Default::default()
@@ -770,14 +770,14 @@ async fn candidates_are_local_and_explicit_commands_use_standard_lsp_ui() {
         format!("{}/v1", fixture.base),
         "synthetic-model".into(),
     );
-    let (connection, client) = Connection::memory();
+    let (connection, client) = Transport::memory();
     let (finished, completions) = bounded(WORKER_EVENT_CHANNEL_CAPACITY);
     let mut server = Server::configured(
         finished,
         provider,
         Settings::default(),
         Ui::new(
-            connection.sender.clone(),
+            connection.outbox(),
             UiCapabilities {
                 show_document: true,
                 ..Default::default()

@@ -226,7 +226,7 @@ impl Fixture {
     ) -> Result<String, error::Error> {
         let (connection, client) = Connection::memory();
         let ui = Ui::new(
-            connection.sender.clone(),
+            connection.sender.clone().into(),
             UiCapabilities {
                 show_document: true,
                 ..Default::default()

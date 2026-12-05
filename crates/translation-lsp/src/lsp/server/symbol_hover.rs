@@ -318,7 +318,7 @@ impl<P: TranslationProvider> Server<P> {
     /// result, or nothing if it failed.
     pub(super) fn finish_passage(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         completion: Completion<Translated<P::Context>>,
     ) -> ServerResult<()> {
         let Some(passage) = self.scheduler.remove_passage(completion.ticket) else {
@@ -408,7 +408,7 @@ impl<P: TranslationProvider> Server<P> {
     /// Ends the passages and the waiters whose deadlines passed.
     pub(super) fn expire_symbol_hovers(
         &mut self,
-        connection: &Connection,
+        connection: &Transport,
         now: Instant,
     ) -> ServerResult<()> {
         for (ticket, passage) in self.scheduler.take_expired_passages(now) {
@@ -424,14 +424,14 @@ impl<P: TranslationProvider> Server<P> {
     }
 
     /// Stops every passage and answers those who wait for them.
-    pub(super) fn stop_symbol_hovers(&mut self, connection: &Connection) -> RequestResult<()> {
+    pub(super) fn stop_symbol_hovers(&mut self, connection: &Transport) -> RequestResult<()> {
         for id in self.scheduler.stop_passages() {
             answer_nothing(connection, id)?;
         }
         Ok(())
     }
 
-    fn refuse_passage(&mut self, connection: &Connection, ticket: u64) -> ServerResult<()> {
+    fn refuse_passage(&mut self, connection: &Transport, ticket: u64) -> ServerResult<()> {
         for id in self.scheduler.refuse_passage(ticket) {
             respond(connection, id, Ok(Value::Null))?;
         }
@@ -440,7 +440,7 @@ impl<P: TranslationProvider> Server<P> {
 }
 
 /// Answers a Hover over a symbol that shows nothing.
-pub(super) fn answer_nothing(connection: &Connection, id: RequestId) -> RequestResult<()> {
+pub(super) fn answer_nothing(connection: &Transport, id: RequestId) -> RequestResult<()> {
     respond(connection, id, Ok(Value::Null))
         .map_err(|_| failure(ErrorCode::InternalError, "Client disconnected"))
 }

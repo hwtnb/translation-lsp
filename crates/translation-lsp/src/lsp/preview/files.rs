@@ -186,7 +186,7 @@ mod tests {
     #[test]
     fn cached_result_reuses_file_but_changed_missing_and_new_results_do_not() {
         let (server, client) = Connection::memory();
-        let ui = Ui::new(server.sender, Default::default());
+        let ui = Ui::new(server.sender.into(), Default::default());
         let mut files = PreviewFiles::default();
         let result = preview("translation");
         files.open(&ui, &result, true).unwrap();
@@ -219,7 +219,7 @@ mod tests {
     fn cancel_and_timeout_ignore_late_editor_acknowledgements() {
         for timeout in [false, true] {
             let (server, client) = Connection::memory();
-            let ui = Ui::new(server.sender, Default::default());
+            let ui = Ui::new(server.sender.into(), Default::default());
             let mut files = PreviewFiles::default();
             files.open(&ui, &preview("translation"), true).unwrap();
             let Message::Request(request) = client.receiver.recv().unwrap() else {
