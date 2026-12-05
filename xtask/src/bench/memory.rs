@@ -36,7 +36,7 @@ pub(super) fn sample(pid: u32, reading: Reading) -> Result<Option<u64>> {
 
     let dir = tempfile::tempdir()?;
     let output = dir.path().join("footprint.json");
-    let mut process = Process(
+    let mut process = Process::new(
         Command::new("/usr/bin/footprint")
             .args(["-p", &pid.to_string(), "-f", "bytes", "-j"])
             .arg(&output)

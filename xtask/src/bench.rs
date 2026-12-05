@@ -13,6 +13,7 @@ use clap::{Args, ValueEnum};
 use serde::Deserialize;
 use serde_json::{Value, from_value, json};
 
+mod cpu;
 mod inputs;
 mod memory;
 mod stdio;
@@ -23,6 +24,8 @@ use stdio::{Reply, Server, Timing};
 
 const WARMUP_URI: &str = "file:///x1-bench/empty.rs";
 const MIB: f64 = 1024.0 * 1024.0;
+const DISK_EDITS: i32 = 50;
+const DISK_PAUSE: Duration = Duration::from_millis(150);
 
 /// Selects the executables, inputs, and repetitions for a comparison.
 #[derive(Args)]
@@ -39,6 +42,9 @@ pub(super) struct Options {
     /// Also sample current memory this many seconds after the post-close response.
     #[arg(long, value_name = "SECONDS")]
     settle: Option<u64>,
+    /// Measure repeated TypeScript edits with an empty disk cache (macOS and Linux).
+    #[arg(long)]
+    disk_cache: bool,
 }
 
 /// Durations measured during one complete server lifetime.
@@ -47,19 +53,17 @@ struct Times {
     initialize: Duration,
     first: Duration,
     unchanged: Duration,
-    edited: Duration,
     closed: Duration,
 }
 
 impl Times {
     /// The durations in the order used by the timing table.
-    fn milliseconds(&self) -> [f64; 6] {
+    fn milliseconds(&self) -> [f64; 5] {
         [
             self.startup,
             self.initialize,
             self.first,
             self.unchanged,
-            self.edited,
             self.closed,
         ]
         .map(|duration| duration.as_secs_f64() * 1_000.0)
@@ -69,6 +73,8 @@ impl Times {
 /// The timing and memory readings of a successful trial.
 struct Trial {
     times: Times,
+    edits: Vec<Duration>,
+    cpu: Option<cpu::Usage>,
     peak: Option<u64>,
     settled: Option<u64>,
 }
@@ -98,8 +104,20 @@ struct Target {
 
 /// Runs each input against the warmed candidates and prints the results.
 pub(super) fn run(root: &Path, options: Options) -> Result<()> {
+    if options.disk_cache {
+        ensure!(
+            cfg!(any(target_os = "macos", target_os = "linux")),
+            "--disk-cache requires macOS or Linux"
+        );
+        ensure!(
+            matches!(options.input.as_slice(), [] | [Name::TypeScript]),
+            "--disk-cache uses the TypeScript input"
+        );
+    }
     let binaries = resolve_binaries(root, options.server)?;
-    let names = if options.input.is_empty() {
+    let names = if options.disk_cache {
+        &[Name::TypeScript]
+    } else if options.input.is_empty() {
         Name::value_variants()
     } else {
         &options.input
@@ -113,6 +131,12 @@ pub(super) fn run(root: &Path, options: Options) -> Result<()> {
     }
     println!("Trials per server and input: {repeats}. Times in ms. Memory in MiB.");
     println!("Each value is the median [min–max].");
+    if options.disk_cache {
+        println!(
+            "Empty disk cache: {DISK_EDITS} edits per trial, at least {} ms after each CodeLens response before the next edit or close.",
+            DISK_PAUSE.as_millis()
+        );
+    }
 
     for &name in names {
         let input = inputs::generate(name);
@@ -127,12 +151,18 @@ pub(super) fn run(root: &Path, options: Options) -> Result<()> {
                         round + 1
                     )
                 };
-                let trial = measure(&binaries[index], &input, options.settle, &context)
-                    .with_context(context)?;
+                let trial = measure(
+                    &binaries[index],
+                    &input,
+                    options.settle,
+                    options.disk_cache,
+                    &context,
+                )
+                .with_context(context)?;
                 trials[index].push(trial);
             }
         }
-        print_results(&input, &trials, options.settle);
+        print_results(&input, &trials, options.settle, options.disk_cache);
     }
     Ok(())
 }
@@ -167,8 +197,8 @@ fn candidate_order(count: usize, round: usize) -> impl Iterator<Item = usize> {
 
 /// Runs each executable once before collecting timing samples.
 fn warm_up(binary: &Path) -> Result<String> {
-    let mut server = Server::spawn(binary)?;
-    let reply = initialize(&mut server)?;
+    let mut server = Server::spawn(binary, false)?;
+    let reply = initialize(&mut server, false)?;
     let version = reply.result["serverInfo"]["version"]
         .as_str()
         .context("Missing serverInfo.version")?
@@ -185,10 +215,11 @@ fn measure(
     binary: &Path,
     input: &Input,
     settle: Option<u64>,
+    disk_cache: bool,
     context: &impl Fn() -> String,
 ) -> Result<Trial> {
-    let mut server = Server::spawn(binary)?;
-    let initialized = initialize(&mut server)?.timing;
+    let mut server = Server::spawn(binary, disk_cache)?;
+    let initialized = initialize(&mut server, disk_cache)?.timing;
     let startup = initialized.received.duration_since(server.spawned);
 
     open(&server, input.uri, input.name.language(), &input.text).context("Opening the document")?;
@@ -196,20 +227,27 @@ fn measure(
         .context("First CodeLens after open")?;
     let unchanged = request_lenses(&mut server, input.uri, &input.comments, 1)
         .context("CodeLens without edits")?;
-    server
-        .notify(
-            "textDocument/didChange",
-            json!({
-                "textDocument": {"uri": input.uri, "version": 2},
-                "contentChanges": [{"range": {"start": input.edit, "end": input.edit}, "text": " "}]
-            }),
-        )
-        .context("Editing one character")?;
-    let edited = request_lenses(&mut server, input.uri, &input.comments, 2)
-        .context("CodeLens after one-character edit")?;
+    let edit_count = if disk_cache { DISK_EDITS } else { 1 };
+    let mut edits = Vec::new();
+    let mut last_response = first.received;
+    for edit in 0..edit_count {
+        if disk_cache {
+            thread::sleep(DISK_PAUSE.saturating_sub(last_response.elapsed()));
+        }
+        let version = edit + 2;
+        edit_document(&server, input, version, edit % 2 == 0)?;
+        let reply = request_lenses(&mut server, input.uri, &input.comments, version)
+            .with_context(|| format!("CodeLens after edit {}", edit + 1))?;
+        edits.push(reply.elapsed);
+        last_response = reply.received;
+    }
+    if disk_cache {
+        thread::sleep(DISK_PAUSE.saturating_sub(last_response.elapsed()));
+    }
 
     close(&server, input.uri).context("Closing the document")?;
-    let closed = request_lenses(&mut server, input.uri, &[], 2).context("CodeLens after close")?;
+    let closed = request_lenses(&mut server, input.uri, &[], edit_count + 1)
+        .context("CodeLens after close")?;
     let peak = read_memory(server.pid(), Reading::Peak, context);
     let settled = match settle {
         Some(seconds) if cfg!(any(target_os = "linux", target_os = "macos")) => {
@@ -218,7 +256,7 @@ fn measure(
         }
         _ => None,
     };
-    server.shutdown().context("Shutting down the server")?;
+    let cpu = server.shutdown().context("Shutting down the server")?;
 
     Ok(Trial {
         times: Times {
@@ -226,12 +264,31 @@ fn measure(
             initialize: initialized.elapsed,
             first: first.elapsed,
             unchanged: unchanged.elapsed,
-            edited: edited.elapsed,
             closed: closed.elapsed,
         },
+        edits,
+        cpu,
         peak,
         settled,
     })
+}
+
+/// Alternates adding and removing one space outside the comments.
+fn edit_document(server: &Server, input: &Input, version: i32, insert: bool) -> Result<()> {
+    let mut end = input.edit;
+    let text = if insert { " " } else { "" };
+    if !insert {
+        end.character += 1;
+    }
+    server
+        .notify(
+            "textDocument/didChange",
+            json!({
+                "textDocument": {"uri": input.uri, "version": version},
+                "contentChanges": [{"range": {"start": input.edit, "end": end}, "text": text}]
+            }),
+        )
+        .context("Editing one character")
 }
 
 /// Reports sampling errors without discarding successful timings.
@@ -245,13 +302,13 @@ fn read_memory(pid: u32, reading: Reading, context: &impl Fn() -> String) -> Opt
     }
 }
 
-/// Starts a session with a mock provider and a disabled disk cache.
-fn initialize(server: &mut Server) -> Result<Reply> {
+/// Starts a session with a mock provider and the given disk cache setting.
+fn initialize(server: &mut Server, disk_cache: bool) -> Result<Reply> {
     let reply = server.request(
         "initialize",
         json!({
             "capabilities": {},
-            "initializationOptions": {"provider": {"name": "mock"}, "disk_cache": {"enabled": false}}
+            "initializationOptions": {"provider": {"name": "mock"}, "disk_cache": {"enabled": disk_cache}}
         }),
     ).context("Initializing the server")?;
     ensure!(
@@ -319,7 +376,7 @@ fn check_lenses(result: Value, expected: &[Range], version: i32, uri: &str) -> R
 }
 
 /// Prints timing and memory summaries for one input.
-fn print_results(input: &Input, trials: &[Vec<Trial>], settle: Option<u64>) {
+fn print_results(input: &Input, trials: &[Vec<Trial>], settle: Option<u64>, disk_cache: bool) {
     println!(
         "\n{} ({} bytes, {} CodeLenses)",
         input.name.language(),
@@ -336,11 +393,31 @@ fn print_results(input: &Input, trials: &[Vec<Trial>], settle: Option<u64>) {
             .iter()
             .map(|trial| trial.times.milliseconds())
             .collect();
-        for column in 0..measurements[0].len() {
+        for column in 0..4 {
             let stats = summarize(measurements.iter().map(|sample| sample[column]), 3);
             print!(" {stats} |");
         }
-        println!();
+        let edits = summarize(
+            samples
+                .iter()
+                .flat_map(|trial| &trial.edits)
+                .map(|time| time.as_secs_f64() * 1_000.0),
+            3,
+        );
+        let closed = summarize(measurements.iter().map(|sample| sample[4]), 3);
+        println!(" {edits} | {closed} |");
+    }
+
+    if disk_cache {
+        println!(
+            "\nCPU time in seconds per trial.\n| Server | User | System |\n| --- | --- | --- |"
+        );
+        for (index, samples) in trials.iter().enumerate() {
+            let usage = samples.iter().filter_map(|trial| trial.cpu);
+            let user = summarize(usage.clone().map(|cpu| cpu.user), 2);
+            let system = summarize(usage.map(|cpu| cpu.system), 2);
+            println!("| {} | {user} | {system} |", index + 1);
+        }
     }
 
     println!(

@@ -6,7 +6,7 @@
 //! had given them for their ranges, without a request.
 
 use std::{
-    collections::HashSet,
+    collections::{HashSet, VecDeque},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -18,8 +18,13 @@ use crossbeam_channel::{Receiver, unbounded};
 use super::*;
 use crate::{
     lsp::preview::{Form, markdown::Urls},
-    store::{Content, Key, Sent},
+    store::{Content, Key, LookupResult, Sent},
 };
+
+/// How long a CodeLens lookup remembers a missing file.
+const MISSING_FOR: Duration = Duration::from_secs(5 * 60);
+/// The maximum number of missing files remembered by one lookup thread.
+const MISSING_LIMIT: usize = 16_384;
 
 /// The lookups of stored translations for the CodeLenses of comments.
 pub(super) struct Lookups<C> {
@@ -36,6 +41,8 @@ pub(super) struct Lookups<C> {
     stop: Arc<AtomicBool>,
     documents: HashMap<Uri, Searches<C>>,
     next_id: u64,
+    #[cfg(test)]
+    pub(super) now: Option<Instant>,
 }
 
 /// The thread that looks up, which starts with the first lookup.
@@ -58,9 +65,7 @@ struct Searches<C> {
     limited: Option<State<C>>,
     /// The ranges that lookups read from the disk, with the version,
     /// session, and context they were read in. In those, the ranges are read
-    /// from memory only: the disk gains nothing that this server does not
-    /// also put in memory, and what another server writes is found after an
-    /// edit or on reopening.
+    /// from memory only. An edit or reopening can check the disk again.
     read: Option<(i32, u64, C, HashSet<Range>)>,
     running: Option<Running<C>>,
     /// Whether CodeLenses were asked for from another state while a lookup
@@ -96,6 +101,58 @@ struct Lookup {
     uri: Uri,
     comments: Vec<Candidate>,
     cancel: Arc<AtomicBool>,
+    #[cfg(test)]
+    now: Option<Instant>,
+}
+
+impl Lookup {
+    /// The time of a check, with a fixed time when a test sets one.
+    fn now(&self) -> Instant {
+        #[cfg(test)]
+        if let Some(now) = self.now {
+            return now;
+        }
+        Instant::now()
+    }
+}
+
+/// Keys whose files were absent, in the order they were checked.
+#[derive(Default)]
+struct MissingFiles {
+    changes: (u64, u64),
+    expires: HashMap<Key, Instant>,
+    order: VecDeque<Key>,
+}
+
+impl MissingFiles {
+    /// Forgets files checked before the store last changed.
+    fn update(&mut self, changes: (u64, u64)) {
+        if self.changes != changes {
+            self.changes = changes;
+            self.expires.clear();
+            self.order.clear();
+        }
+    }
+
+    /// Whether the file is still known to have been absent.
+    fn contains(&self, key: Key, now: Instant) -> bool {
+        self.expires.get(&key).is_some_and(|expires| *expires > now)
+    }
+
+    /// Remembers a newly checked file, dropping the oldest at the limit.
+    fn remember(&mut self, key: Key, now: Instant, limit: usize) {
+        while let Some(first) = self.order.front()
+            && self.expires[first] <= now
+        {
+            self.expires.remove(first);
+            self.order.pop_front();
+        }
+        if self.order.len() == limit {
+            self.expires.remove(&self.order.pop_front().unwrap());
+        }
+        self.expires.insert(key, now + MISSING_FOR);
+        self.order.push_back(key);
+    }
 }
 
 struct Candidate {
@@ -144,6 +201,8 @@ impl<C> Lookups<C> {
             stop: Arc::new(AtomicBool::new(false)),
             documents: HashMap::new(),
             next_id: 0,
+            #[cfg(test)]
+            now: None,
         }
     }
 
@@ -189,9 +248,16 @@ impl<C> Lookups<C> {
         let handle = thread::Builder::new()
             .name("stored-lenses".into())
             .spawn(move || {
+                let mut missing = MissingFiles::default();
                 for lookup in received {
-                    let found =
-                        runtime.block_on(look_up(&store, &target_language, &lookup, limit, &stop));
+                    let found = runtime.block_on(look_up(
+                        &store,
+                        &target_language,
+                        &lookup,
+                        limit,
+                        &stop,
+                        &mut missing,
+                    ));
                     let Some(found) = found else {
                         if stop.load(Ordering::Relaxed) {
                             return;
@@ -282,7 +348,12 @@ async fn look_up(
     lookup: &Lookup,
     limit: usize,
     stop: &AtomicBool,
+    missing: &mut MissingFiles,
 ) -> Option<Vec<Found>> {
+    let disk = store.disk_enabled();
+    if disk {
+        missing.update(store.disk_changes());
+    }
     let mut found = Vec::new();
     for (candidate_index, candidate) in lookup.comments.iter().enumerate() {
         if found.len() >= limit {
@@ -293,10 +364,17 @@ async fn look_up(
         }
         let body = candidate.body.as_str();
         let key = store.key(Output::Range, target_language, Sent::Passage(body));
-        let content = if candidate.memory_only {
+        let content = if candidate.memory_only || !disk || missing.contains(key, lookup.now()) {
             store.peek(key)
         } else {
-            store.get(key).await
+            match store.lookup(key).await {
+                LookupResult::Found(content) => Some(content),
+                LookupResult::Missing => {
+                    missing.remember(key, lookup.now(), MISSING_LIMIT);
+                    None
+                }
+                LookupResult::Unavailable => None,
+            }
         };
         if let Some(Content::Translation(translation)) = content {
             let same_language = store.key(Output::Range, target_language, Sent::SameLanguage(body));
@@ -401,6 +479,8 @@ impl<P: TranslationProvider> Server<P> {
             uri: uri.clone(),
             comments: candidates,
             cancel: cancel.clone(),
+            #[cfg(test)]
+            now: self.lookups.now,
         };
         if !self.lookups.send(lookup) {
             return;
@@ -513,6 +593,24 @@ mod tests {
     use crate::store::Identity;
 
     #[test]
+    fn missing_files_expire_without_refreshing_and_drop_oldest_first() {
+        let identity = Identity::new("test");
+        let key = |body| Key::new(&identity, "ja", "auto", Sent::Passage(body));
+        let (first, second, third) = (key("first"), key("second"), key("third"));
+        let now = Instant::now();
+        let later = now + Duration::from_secs(1);
+        let mut missing = MissingFiles::default();
+        missing.remember(first, now, 2);
+        missing.remember(second, now, 2);
+        assert!(missing.contains(first, later));
+        missing.remember(third, later, 2);
+        assert!(!missing.contains(first, later));
+        assert!(missing.contains(second, now + MISSING_FOR - Duration::from_millis(1)));
+        assert!(!missing.contains(second, now + MISSING_FOR));
+        assert!(missing.contains(third, now + MISSING_FOR));
+    }
+
+    #[test]
     fn a_lookup_canceled_before_it_starts_reads_no_candidates() {
         let store = Store::new(
             &Settings::default(),
@@ -532,19 +630,21 @@ mod tests {
             uri: "file:///a.rs".parse().unwrap(),
             comments: vec![candidate(), candidate()],
             cancel: Arc::new(AtomicBool::new(false)),
+            now: None,
         };
         let runtime = runtime::Builder::new_current_thread().build().unwrap();
         let stop = AtomicBool::new(false);
-        let found = runtime.block_on(look_up(&store, "ja", &lookup, 64, &stop));
+        let mut missing = MissingFiles::default();
+        let found = runtime.block_on(look_up(&store, "ja", &lookup, 64, &stop, &mut missing));
         assert_eq!(found.unwrap().len(), 2);
-        let found = runtime.block_on(look_up(&store, "ja", &lookup, 1, &stop));
+        let found = runtime.block_on(look_up(&store, "ja", &lookup, 1, &stop, &mut missing));
         assert_eq!(found.unwrap().len(), 1);
 
         let uses = store.uses();
         lookup.cancel = Arc::new(AtomicBool::new(true));
         assert!(
             runtime
-                .block_on(look_up(&store, "ja", &lookup, 64, &stop))
+                .block_on(look_up(&store, "ja", &lookup, 64, &stop, &mut missing))
                 .is_none()
         );
         assert_eq!(store.uses(), uses);

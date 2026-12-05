@@ -17,7 +17,7 @@ use serde_json::json;
 use tokio::sync::oneshot;
 use uuid::Uuid;
 
-use super::{Content, Key, Kind};
+use super::{Content, Key, Kind, LookupResult};
 
 /// The version of the layout of a file. A file of another version is not
 /// read.
@@ -77,18 +77,18 @@ impl Disk {
     /// What the file of `key` keeps. A file that cannot be read as a
     /// translation of the kind of `key`, or with a text longer than
     /// `output_limit`, is removed.
-    pub(super) fn read(&self, key: &Key, output_limit: usize) -> Option<Content> {
+    pub(super) fn read(&self, key: &Key, output_limit: usize) -> LookupResult {
         let path = self.directory.join(key.hex());
         let metadata = match fs::symlink_metadata(&path) {
             Ok(metadata) => metadata,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return LookupResult::Missing,
             Err(error) => {
                 self.tell("read a stored translation", &error);
-                return None;
+                return LookupResult::Unavailable;
             }
         };
         if !metadata.is_file() {
-            return None;
+            return LookupResult::Unavailable;
         }
         // JSON may write each byte of a text in six.
         let most = output_limit.saturating_mul(6).saturating_add(4096) as u64;
@@ -96,10 +96,11 @@ impl Disk {
         let read =
             fs::File::open(&path).and_then(|file| file.take(most + 1).read_to_end(&mut bytes));
         if let Err(error) = read {
-            if error.kind() != io::ErrorKind::NotFound {
-                self.tell("read a stored translation", &error);
+            if error.kind() == io::ErrorKind::NotFound {
+                return LookupResult::Missing;
             }
-            return None;
+            self.tell("read a stored translation", &error);
+            return LookupResult::Unavailable;
         }
         let content = (bytes.len() as u64 <= most)
             .then(|| parse(&bytes, key.kind(), output_limit))
@@ -113,11 +114,11 @@ impl Disk {
                 }) {
                     self.mark_used(&path);
                 }
-                Some(content)
+                LookupResult::Found(content)
             }
             None => {
                 let _ = fs::remove_file(&path);
-                None
+                LookupResult::Unavailable
             }
         }
     }
@@ -315,7 +316,7 @@ pub(super) enum Operation {
     Read {
         key: Key,
         output_limit: usize,
-        reply: oneshot::Sender<Option<Content>>,
+        reply: oneshot::Sender<LookupResult>,
     },
     Write(Key, Content),
     /// Marks the file of a key as used now.

@@ -32,6 +32,13 @@ pub(crate) enum Content {
     Entry { text: String, line: String },
 }
 
+/// Whether a lookup found content, confirmed a missing file, or could not read it.
+pub(crate) enum LookupResult {
+    Found(Content),
+    Missing,
+    Unavailable,
+}
+
 impl Content {
     fn bytes(&self) -> usize {
         match self {
@@ -192,12 +199,22 @@ impl Store {
     /// What `key` keeps in memory or, with `disk_cache`, on disk, which then
     /// keeps it in memory too unless memory changed while the disk was read.
     pub async fn get(&self, key: Key) -> Option<Content> {
+        match self.lookup(key).await {
+            LookupResult::Found(content) => Some(content),
+            LookupResult::Missing | LookupResult::Unavailable => None,
+        }
+    }
+
+    /// Looks up `key` and distinguishes a missing file for CodeLens searches.
+    pub async fn lookup(&self, key: Key) -> LookupResult {
         let (replied, changes) = {
             let mut memory = self.memory();
             if let Some(content) = self.use_memory(&mut memory, key) {
-                return Some(content);
+                return LookupResult::Found(content);
             }
-            let disk = self.enabled_disk()?;
+            let Some(disk) = self.enabled_disk() else {
+                return LookupResult::Unavailable;
+            };
             let (reply, replied) = oneshot::channel();
             let read = Operation::Read {
                 key,
@@ -205,7 +222,7 @@ impl Store {
                 reply,
             };
             if !disk.send(read) {
-                return None;
+                return LookupResult::Unavailable;
             }
             #[cfg(test)]
             {
@@ -213,13 +230,15 @@ impl Store {
             }
             (replied, memory.changes)
         };
-        let content = replied.await.ok()??;
-        let mut memory = self.memory();
-        // What was read may be older than what memory has since been told.
-        if memory.changes == changes {
-            memory.insert(key, content.clone());
+        let result = replied.await.unwrap_or(LookupResult::Unavailable);
+        if let LookupResult::Found(content) = &result {
+            let mut memory = self.memory();
+            // What was read may be older than what memory has since been told.
+            if memory.changes == changes {
+                memory.insert(key, content.clone());
+            }
         }
-        Some(content)
+        result
     }
 
     /// What `key` keeps in memory, without reading the disk.
@@ -288,6 +307,13 @@ impl Store {
     /// recently, is not counted.
     pub fn changes(&self) -> u64 {
         self.memory().changes
+    }
+
+    /// The generations of both memories that write to the shared disk.
+    pub fn disk_changes(&self) -> (u64, u64) {
+        let documents = lock(&self.shared.documents);
+        let descriptions = lock(&self.shared.descriptions);
+        (documents.changes, descriptions.changes)
     }
 
     /// Whether this memory keeps no translation.

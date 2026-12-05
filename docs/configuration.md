@@ -261,6 +261,8 @@ Limitations:
 
 Any other setting inside `disk_cache`, or any other value, is a settings error.
 
+If a CodeLens search finds no file for a comment, it can skip checking that file again for up to five minutes. After that, the next search triggered by an edit or by reopening the document can find a translation written by another server sharing the cache.
+
 The translations are kept in the folder `translation-lsp/translations` inside the cache folder of the OS, apart from the folder of API keys:
 
 | OS | Folder |

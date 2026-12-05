@@ -160,6 +160,9 @@ relative to the repository root.
   is synchronized and it, the stored translations, and the authentication
   context are as the lookup started from, where nothing took their range,
   and without dropping another result.
+  Only this lookup remembers missing disk files for five minutes, including
+  across edits and reopening a document. It forgets them when stored
+  translations change, including those of symbol Hover.
   The CodeLens commands `Show` and `LensRetry` of an older version, which Zed
   sends from a line it kept, act on their range where it is now if no edit
   since touched it (`lsp/document/history.rs`), and in code only on a whole

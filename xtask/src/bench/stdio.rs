@@ -1,9 +1,9 @@
 //! The benchmark's stdio client timestamps complete frames before decoding JSON.
 
 use std::{
-    fs::File,
+    fs::{self, File},
     io::{self, BufRead, BufReader, Read},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, Command, ExitStatus, Stdio},
     sync::mpsc::{Receiver, SyncSender, sync_channel},
     thread,
@@ -15,17 +15,42 @@ use lsp_server::{Message, Notification, Request};
 use serde_json::Value;
 use tempfile::{TempDir, tempdir};
 
+use super::cpu;
+
 const MESSAGE_TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_HEADER: usize = 8 * 1024;
 const MAX_BODY: usize = 32 * 1024 * 1024;
 
 /// A process that is terminated and reaped when the client stops using it.
-pub(super) struct Process(pub Child);
+pub(super) struct Process {
+    child: Child,
+    #[cfg(target_os = "macos")]
+    group: bool,
+}
+
+impl Process {
+    /// A child whose PID is also the PID being measured.
+    pub(super) fn new(child: Child) -> Self {
+        Self {
+            child,
+            #[cfg(target_os = "macos")]
+            group: false,
+        }
+    }
+}
 
 impl Drop for Process {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        #[cfg(target_os = "macos")]
+        if self.group && matches!(self.child.try_wait(), Ok(None)) {
+            // The timer and its server share the process group we created.
+            let _ = Command::new("/bin/kill")
+                .args(["-KILL", "--", &format!("-{}", self.child.id())])
+                .stderr(Stdio::null())
+                .status();
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 
@@ -33,7 +58,7 @@ impl Drop for Process {
 pub(super) fn wait_for_exit(process: &mut Process, timeout: Duration) -> Result<ExitStatus> {
     let deadline = Instant::now() + timeout;
     loop {
-        if let Some(status) = process.0.try_wait()? {
+        if let Some(status) = process.child.try_wait()? {
             return Ok(status);
         }
         ensure!(
@@ -65,21 +90,30 @@ pub(super) struct Reply {
 /// One server with independent reader and writer so blocked I/O has a deadline.
 pub(super) struct Server {
     process: Process,
+    pid: u32,
     /// The instant just before launching the server executable.
     pub spawned: Instant,
     outgoing: SyncSender<Message>,
     written: Receiver<io::Result<Instant>>,
     incoming: Receiver<io::Result<Frame>>,
     next_id: i32,
-    _home: TempDir,
+    home: TempDir,
+    disk_cache: bool,
 }
 
 impl Server {
     /// Starts a server with its own home and no inherited API key.
-    pub(super) fn spawn(binary: &Path) -> Result<Self> {
+    pub(super) fn spawn(binary: &Path, disk_cache: bool) -> Result<Self> {
         let home = tempdir()?;
-        let stderr = File::create(home.path().join("stderr"))?;
+        if disk_cache {
+            fs::create_dir_all(cache_directory(home.path()))?;
+        }
         let mut command = Command::new(binary);
+        command.stderr(File::create(home.path().join("stderr"))?);
+        #[cfg(target_os = "macos")]
+        if disk_cache {
+            command = timed_command(binary, home.path())?;
+        }
         command
             .arg("--stdio")
             .current_dir(home.path())
@@ -88,16 +122,27 @@ impl Server {
             .env_remove("ANTHROPIC_API_KEY")
             .env_remove("OPENAI_API_KEY")
             .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(stderr);
+            .stdout(Stdio::piped());
         let spawned = Instant::now();
-        let mut process = Process(
+        let mut process = Process::new(
             command
                 .spawn()
                 .with_context(|| format!("Starting {}", binary.display()))?,
         );
-        let input = process.0.stdin.take().context("Missing server stdin")?;
-        let output = process.0.stdout.take().context("Missing server stdout")?;
+        let pid = process.child.id();
+        #[cfg(target_os = "macos")]
+        let pid = if disk_cache {
+            process.group = true;
+            wait_for_server_pid(&mut process, home.path())?
+        } else {
+            pid
+        };
+        let input = process.child.stdin.take().context("Missing server stdin")?;
+        let output = process
+            .child
+            .stdout
+            .take()
+            .context("Missing server stdout")?;
         let (outgoing, outgoing_rx) = sync_channel::<Message>(1);
         let (written_tx, written) = sync_channel(1);
         let (incoming_tx, incoming) = sync_channel(1);
@@ -134,18 +179,20 @@ impl Server {
 
         Ok(Self {
             process,
+            pid,
             spawned,
             outgoing,
             written,
             incoming,
             next_id: 0,
-            _home: home,
+            home,
+            disk_cache,
         })
     }
 
     /// Returns the PID of the measured server.
     pub(super) fn pid(&self) -> u32 {
-        self.process.0.id()
+        self.pid
     }
 
     /// Sends a notification and waits for the writer to flush it.
@@ -169,13 +216,28 @@ impl Server {
         receive_response(&self.incoming, id, written, deadline)
     }
 
-    /// Shuts down over LSP and checks the process exit status.
-    pub(super) fn shutdown(mut self) -> Result<()> {
+    /// Shuts down over LSP and returns the CPU time in disk-cache trials.
+    pub(super) fn shutdown(mut self) -> Result<Option<cpu::Usage>> {
+        #[cfg(target_os = "linux")]
+        let cpu = self
+            .disk_cache
+            .then(|| cpu::sample_linux(self.pid()))
+            .transpose()?;
+        #[cfg(not(target_os = "linux"))]
+        let cpu = None;
+
         self.request("shutdown", Value::Null)?;
         self.notify("exit", Value::Null)?;
         let status = wait_for_exit(&mut self.process, MESSAGE_TIMEOUT)?;
         ensure!(status.success(), "Server exited with {status}");
-        Ok(())
+        if self.disk_cache {
+            check_empty_cache(self.home.path())?;
+            #[cfg(target_os = "macos")]
+            return Ok(Some(cpu::parse_time(&fs::read_to_string(
+                self.home.path().join("time"),
+            )?)?));
+        }
+        Ok(cpu)
     }
 
     /// Returns the writer's timestamp after the complete message was flushed.
@@ -188,6 +250,70 @@ impl Server {
             .recv_timeout(deadline.saturating_duration_since(Instant::now()))
             .context("Waiting for the writer to flush the message")??)
     }
+}
+
+/// Runs BSD time with a shell that records its PID before becoming the server.
+#[cfg(target_os = "macos")]
+fn timed_command(binary: &Path, home: &Path) -> Result<Command> {
+    use std::os::unix::process::CommandExt;
+
+    let mut command = Command::new("/usr/bin/time");
+    command
+        .args([
+            "-p",
+            "/bin/sh",
+            "-c",
+            r#"printf '%s\n' "$$" > "$1" && shift && exec "$@" 2>stderr"#,
+            "bench",
+        ])
+        .arg(home.join("pid"))
+        .arg(binary)
+        .process_group(0)
+        .env("LC_ALL", "C")
+        .stderr(File::create(home.join("time"))?);
+    Ok(command)
+}
+
+/// Waits for exec's PID so memory readings target the server instead of time.
+#[cfg(target_os = "macos")]
+fn wait_for_server_pid(process: &mut Process, home: &Path) -> Result<u32> {
+    let deadline = Instant::now() + MESSAGE_TIMEOUT;
+    let path = home.join("pid");
+    loop {
+        match fs::read_to_string(&path) {
+            Ok(text) if !text.is_empty() => {
+                return text.trim().parse().context("Invalid server PID");
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+        if let Some(status) = process.child.try_wait()? {
+            bail!("CPU timer exited before starting the server: {status}");
+        }
+        ensure!(Instant::now() < deadline, "Server did not report its PID");
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Finds the disk cache of the temporary home on macOS or Linux.
+fn cache_directory(home: &Path) -> PathBuf {
+    let cache = if cfg!(target_os = "macos") {
+        home.join("Library/Caches")
+    } else {
+        home.join("cache")
+    };
+    cache.join("translation-lsp/translations")
+}
+
+/// Confirms that the temporary disk cache gained no translation files.
+fn check_empty_cache(home: &Path) -> Result<()> {
+    let mut entries = fs::read_dir(cache_directory(home))?;
+    ensure!(
+        entries.next().transpose()?.is_none(),
+        "Expected an empty disk cache"
+    );
+    Ok(())
 }
 
 /// Matches the response to the one outstanding request and calculates the time.

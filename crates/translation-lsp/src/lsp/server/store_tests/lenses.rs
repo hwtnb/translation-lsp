@@ -3,9 +3,11 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::store::{Content, Sent};
 
 const TRANSLATE: [&str; 2] = ["Translate", "Settings"];
 const TRANSLATED: [&str; 2] = ["訳: Alpha comment.", "Settings"];
+const DISTINCT_CODE: &str = "// Alpha comment.\nfn a() {}\n// Gamma comment.\nfn b() {}\n";
 /// The comments of [`CODE`].
 const FIRST_COMMENT: Range = Range {
     start: Position {
@@ -499,6 +501,162 @@ fn looking_up_again_after_a_store_reads_memory_only() {
     editor.take_stored();
     assert_eq!(editor.lookups(), 3);
     assert!(editor.server.store.reads() > reads);
+}
+
+#[test]
+fn edits_read_only_comments_with_new_keys() {
+    let scratch = Scratch::new();
+    let mut editor = Editor::new(
+        Counter::default(),
+        json!({"disk_cache": {"enabled": true}}),
+        Some(scratch.translations()),
+    );
+    let uri = editor.open("a.rs", "rust", DISTINCT_CODE);
+    assert_eq!(editor.lens_lines(&uri), lines(TRANSLATE, TRANSLATE));
+    editor.take_stored();
+    let reads = editor.server.store.reads();
+    assert_eq!(reads, 2);
+
+    editor.edit(&uri, &format!("{DISTINCT_CODE}\nfn extra() {{}}\n"));
+    assert_eq!(editor.lens_lines(&uri), lines(TRANSLATE, TRANSLATE));
+    editor.take_stored();
+    assert_eq!(editor.server.store.reads(), reads);
+
+    editor.edit(&uri, &DISTINCT_CODE.replacen("Alpha", "Delta", 1));
+    assert_eq!(editor.lens_lines(&uri), lines(TRANSLATE, TRANSLATE));
+    editor.take_stored();
+    assert_eq!(editor.server.store.reads(), reads + 1);
+}
+
+#[test]
+fn a_search_after_a_miss_expires_finds_another_servers_translation() {
+    let scratch = Scratch::new();
+    let settings = json!({"disk_cache": {"enabled": true}});
+    let mut editor = Editor::new(
+        Counter::default(),
+        settings.clone(),
+        Some(scratch.translations()),
+    );
+    let now = Instant::now();
+    editor.server.lookups.now = Some(now);
+    let uri = editor.open("a.rs", "rust", DISTINCT_CODE);
+    editor.lens_lines(&uri);
+    editor.take_stored();
+    let reads = editor.server.store.reads();
+
+    let mut writer = Editor::new(Counter::default(), settings, Some(scratch.translations()));
+    let other = writer.open("other.rs", "rust", CODE);
+    writer.hover(&other, FIRST);
+    drop(writer);
+
+    editor
+        .server
+        .notification(
+            &editor.connection,
+            lsp_server::Notification::new(
+                DidCloseTextDocument::METHOD.into(),
+                json!({"textDocument": {"uri": uri}}),
+            ),
+        )
+        .unwrap();
+    let uri = editor.open("a.rs", "rust", DISTINCT_CODE);
+    editor.server.lookups.now = Some(now + Duration::from_secs(299));
+    assert_eq!(editor.lens_lines(&uri), lines(TRANSLATE, TRANSLATE));
+    editor.take_stored();
+    assert_eq!(editor.server.store.reads(), reads);
+
+    editor.server.lookups.now = Some(now + Duration::from_secs(300));
+    assert_eq!(editor.lens_lines(&uri), lines(TRANSLATE, TRANSLATE));
+    assert_eq!(editor.lookups(), 2);
+    editor.edit(&uri, DISTINCT_CODE);
+    editor.lens_lines(&uri);
+    editor.take_stored();
+    assert_eq!(editor.server.store.reads(), reads + 2);
+    assert_eq!(editor.lens_lines(&uri), lines(TRANSLATED, TRANSLATE));
+}
+
+#[test]
+fn saving_and_deleting_translations_forgets_which_files_were_missing() {
+    for how in ["range", "all"] {
+        let scratch = Scratch::new();
+        let mut editor = Editor::new(
+            Counter::default(),
+            json!({"disk_cache": {"enabled": true}}),
+            Some(scratch.translations()),
+        );
+        editor.server.lookups.now = Some(Instant::now());
+        let uri = editor.open("a.rs", "rust", DISTINCT_CODE);
+        editor.lens_lines(&uri);
+        editor.take_stored();
+        editor.hover(&uri, FIRST);
+
+        let reads = editor.server.store.reads();
+        editor.edit(&uri, DISTINCT_CODE);
+        editor.lens_lines(&uri);
+        editor.take_stored();
+        assert_eq!(editor.lens_lines(&uri), lines(TRANSLATED, TRANSLATE));
+        assert_eq!(editor.server.store.reads(), reads + 1);
+
+        delete(&mut editor, &uri, how);
+        let reads = editor.server.store.reads();
+        editor.edit(&uri, DISTINCT_CODE);
+        editor.lens_lines(&uri);
+        editor.take_stored();
+        assert_eq!(editor.lens_lines(&uri), lines(TRANSLATE, TRANSLATE));
+        assert_eq!(editor.server.store.reads(), reads + 2);
+    }
+}
+
+#[test]
+fn a_non_file_is_checked_again_after_an_edit() {
+    let scratch = Scratch::new();
+    let mut editor = Editor::new(
+        Counter::default(),
+        json!({"disk_cache": {"enabled": true}}),
+        Some(scratch.translations()),
+    );
+    let source = "// Gamma comment.\n";
+    let key = editor
+        .server
+        .store
+        .key(Output::Range, "ja", Sent::Passage("Gamma comment."));
+    fs::create_dir_all(scratch.translations().join(key.hex())).unwrap();
+    let uri = editor.open("a.rs", "rust", source);
+    editor.lens_lines(&uri);
+    editor.take_stored();
+    assert_eq!(editor.server.store.reads(), 1);
+    editor.edit(&uri, source);
+    editor.lens_lines(&uri);
+    editor.take_stored();
+    assert_eq!(editor.server.store.reads(), 2);
+}
+
+#[test]
+fn an_edit_finds_a_translation_saved_by_the_same_servers_symbol_hover() {
+    let scratch = Scratch::new();
+    let mut editor = Editor::new(
+        Counter::default(),
+        json!({"disk_cache": {"enabled": true}}),
+        Some(scratch.translations()),
+    );
+    editor.server.lookups.now = Some(Instant::now());
+    let uri = editor.open("a.rs", "rust", DISTINCT_CODE);
+    editor.lens_lines(&uri);
+    editor.take_stored();
+    let changes = editor.server.store.changes();
+    let reads = editor.server.store.reads();
+
+    let descriptions = &editor.server.descriptions;
+    let key = descriptions.key(Output::Range, "ja", Sent::Passage("Alpha comment."));
+    descriptions.put(key, Content::Translation(TRANSLATED[0].into()));
+    assert_eq!(editor.server.store.changes(), changes);
+    assert!(editor.server.store.peek(key).is_none());
+
+    editor.edit(&uri, DISTINCT_CODE);
+    editor.lens_lines(&uri);
+    editor.take_stored();
+    assert_eq!(editor.server.store.reads(), reads + 2);
+    assert_eq!(editor.lens_lines(&uri), lines(TRANSLATED, TRANSLATE));
 }
 
 #[test]
