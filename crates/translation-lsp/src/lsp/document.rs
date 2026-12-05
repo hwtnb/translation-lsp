@@ -19,14 +19,25 @@ use history::{History, MAX_EDITS};
 use indexed_text::IndexedText;
 
 /// A comment group with words in it.
+#[cfg(test)]
 #[derive(Debug, PartialEq)]
-pub(crate) struct Comment {
-    pub range: Range,
+struct Comment {
+    range: Range,
     /// The length of its text in the document, in bytes, which the input
     /// limits apply to.
-    pub length: usize,
+    length: usize,
     /// The body that a translation of it sends.
-    pub body: String,
+    body: String,
+}
+
+/// A comment group with words in it, before its body is built.
+pub(crate) struct CommentSpan {
+    /// The group's UTF-16 range.
+    pub range: Range,
+    /// The length of the group's source in bytes, for input limits.
+    pub length: usize,
+    /// The indices in this document's parsed comments.
+    group: ByteRange<usize>,
 }
 
 pub(crate) struct TranslationInput {
@@ -50,6 +61,8 @@ pub(crate) struct Document {
     pub language: Option<Language>,
     text: Option<IndexedText>,
     comments: Reading,
+    /// CodeLens comment spans, computed on demand for this version.
+    comment_ranges: Option<Vec<CommentSpan>>,
     unreported: Option<Failure>,
     markdown_prose: Option<Vec<ByteRange<usize>>>,
     /// The edits since an older version, so that a range of it can be found
@@ -65,6 +78,7 @@ impl Document {
             language: Language::of_document(&language_id),
             text: Some(IndexedText::new(text)),
             comments: Reading::Pending,
+            comment_ranges: None,
             unreported: None,
             markdown_prose: None,
             history: History::default(),
@@ -79,6 +93,7 @@ impl Document {
         if !matches!(self.comments, Reading::Failed) {
             self.comments = Reading::Pending;
         }
+        self.comment_ranges = None;
         self.markdown_prose = None;
         if version <= self.version {
             self.text = None;
@@ -267,25 +282,60 @@ impl Document {
         ))
     }
 
-    /// The comment groups with words in them, in order.
-    pub fn comments(&mut self, uri: &Uri, limit: Duration) -> Vec<Comment> {
-        let groups = self.comment_groups(uri, limit);
-        let Some(indexed) = self.text.as_ref() else {
-            return Vec::new();
-        };
-        let mut positions = indexed.positions();
-        groups
-            .into_iter()
-            .filter_map(|(bytes, body)| {
-                let range = Range::new(
-                    positions.position(bytes.start).ok()?,
-                    positions.position(bytes.end).ok()?,
-                );
-                Some(Comment {
-                    range,
-                    length: bytes.len(),
-                    body,
+    /// Reads the ranges of comment groups with words in them for this version.
+    pub fn read_comment_ranges(&mut self, uri: &Uri, limit: Duration) {
+        self.read_comments(uri, limit);
+        self.comment_ranges.get_or_insert_with(|| {
+            let (Some(indexed), Reading::Done(comments)) = (&self.text, &self.comments) else {
+                return Vec::new();
+            };
+            let text = indexed.as_str();
+            let mut positions = indexed.positions();
+            comments
+                .groups(text)
+                .into_iter()
+                .filter_map(|group| {
+                    if !comments.has_body(text, group.clone()) {
+                        return None;
+                    }
+                    let bytes = comments.range(group.clone());
+                    let range = Range::new(
+                        positions.position(bytes.start).ok()?,
+                        positions.position(bytes.end).ok()?,
+                    );
+                    Some(CommentSpan {
+                        range,
+                        length: bytes.len(),
+                        group,
+                    })
                 })
+                .collect()
+        });
+    }
+
+    /// The comment ranges read for this version, in source order.
+    pub fn comment_ranges(&self) -> &[CommentSpan] {
+        self.comment_ranges.as_deref().unwrap_or_default()
+    }
+
+    /// The body sent for a comment span from this version.
+    pub fn comment_body(&self, span: &CommentSpan) -> Option<String> {
+        let Reading::Done(comments) = &self.comments else {
+            return None;
+        };
+        Some(comments.body(self.text()?, span.group.clone()))
+    }
+
+    /// The comment spans and their bodies, for tests of the document reader.
+    #[cfg(test)]
+    fn comments(&mut self, uri: &Uri, limit: Duration) -> Vec<Comment> {
+        self.read_comment_ranges(uri, limit);
+        self.comment_ranges()
+            .iter()
+            .map(|span| Comment {
+                range: span.range,
+                length: span.length,
+                body: self.comment_body(span).unwrap(),
             })
             .collect()
     }
@@ -293,14 +343,6 @@ impl Document {
     /// The bodies of the comment groups with words in them, as a translation
     /// of each sends them.
     pub fn comment_bodies(&mut self, uri: &Uri, limit: Duration) -> Vec<String> {
-        self.comment_groups(uri, limit)
-            .into_iter()
-            .map(|(_, body)| body)
-            .collect()
-    }
-
-    /// The bytes and the body of each comment group with words in it.
-    fn comment_groups(&mut self, uri: &Uri, limit: Duration) -> Vec<(ByteRange<usize>, String)> {
         self.read_comments(uri, limit);
         let (Some(indexed), Reading::Done(comments)) = (self.text.as_ref(), &self.comments) else {
             return Vec::new();
@@ -309,8 +351,8 @@ impl Document {
         comments
             .groups(text)
             .into_iter()
-            .map(|group| (comments.range(group.clone()), comments.body(text, group)))
-            .filter(|(_, body)| !body.trim().is_empty())
+            .map(|group| comments.body(text, group))
+            .filter(|body| !body.trim().is_empty())
             .collect()
     }
 

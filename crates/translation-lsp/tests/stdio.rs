@@ -1378,6 +1378,63 @@ fn a_range_in_translation_gets_a_code_lens_that_cancels_it() {
 }
 
 #[test]
+fn comment_code_lens_response_keeps_its_json_shape_across_edits_and_reopens() {
+    let uri = "file:///lens-json.rs";
+    let mut client = lens_client(&[], uri, false);
+    let expected = |range: Value, version, session| {
+        json!([
+            {
+                "range": range,
+                "command": {
+                    "title": "Translate",
+                    "command": "translation-lsp.translate-lens",
+                    "arguments": [{
+                        "uri": uri,
+                        "version": version,
+                        "session": session,
+                        "range": range,
+                        "targetLanguage": "ja"
+                    }]
+                }
+            },
+            {
+                "range": range,
+                "command": {
+                    "title": "Settings",
+                    "command": "translation-lsp.menu",
+                    "arguments": [uri]
+                }
+            }
+        ])
+    };
+    let result = |client: &mut Client| {
+        client
+            .call(
+                "textDocument/codeLens",
+                json!({"textDocument": {"uri": uri}}),
+            )
+            .unwrap()
+    };
+    let first = expected(range_for(COMMENT_DOCUMENT, COMMENT), 1, 1);
+    assert_eq!(result(&mut client), first);
+    assert_eq!(result(&mut client), first);
+
+    let changed = "fn f() {} /* 🚀 */";
+    client.change(uri, 2, json!([{"text": changed}]));
+    let range = json!({"start": {"line": 0, "character": 10}, "end": {"line": 0, "character": 18}});
+    assert_eq!(result(&mut client), expected(range, 2, 1));
+
+    client.close(uri);
+    assert_eq!(result(&mut client), json!([]));
+    client.open(uri, "rust", COMMENT_DOCUMENT, 1);
+    assert_eq!(
+        result(&mut client),
+        expected(range_for(COMMENT_DOCUMENT, COMMENT), 1, 2)
+    );
+    client.finish(true);
+}
+
+#[test]
 fn a_comment_gets_a_code_lens_that_translates_it() {
     let uri = "file:///translate-lens.rs";
     let mut client = lens_client(&[], uri, false);

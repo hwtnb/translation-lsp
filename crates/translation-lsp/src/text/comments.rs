@@ -94,6 +94,57 @@ impl Comment {
             kind: Kind::Line(LineKind::Plain(opening)),
         }
     }
+
+    /// The source slices between this comment's delimiters.
+    fn contents<'a>(&'a self, text: &'a str) -> impl Iterator<Item = &'a str> {
+        let (single, ranges) = match &self.kind {
+            Kind::Contents(ranges) => (None, ranges.as_slice()),
+            _ => (Some(self.delimited_content(text)), &[][..]),
+        };
+        single
+            .into_iter()
+            .chain(ranges.iter().map(|range| &text[range.clone()]))
+    }
+
+    /// The content of a comment with opening and closing marks or a line prefix.
+    fn delimited_content<'a>(&self, text: &'a str) -> &'a str {
+        let opening = match self.kind {
+            Kind::Line(LineKind::Rust(style)) => {
+                if style.is_some() {
+                    3
+                } else {
+                    2
+                }
+            }
+            Kind::Line(LineKind::Python) => 1,
+            Kind::Line(LineKind::Haddock) => 4,
+            Kind::Line(LineKind::CFamily(prefix)) => prefix.len() as u8,
+            Kind::Line(
+                LineKind::JavaScript(opening)
+                | LineKind::CSharp(opening)
+                | LineKind::Plain(opening),
+            )
+            | Kind::Block { opening, .. } => opening,
+            Kind::Contents(_) => unreachable!("contents are already delimited"),
+        } as usize;
+        let end = if matches!(self.kind, Kind::Block { .. }) {
+            // A GLSL block can end with a line splice between '*' and '/'.
+            let source = &text[self.range.clone()];
+            let body = source
+                .strip_suffix('/')
+                .and_then(|prefix| prefix.strip_suffix(['\r', '\n']))
+                .and_then(|prefix| {
+                    prefix
+                        .trim_end_matches(['\\', '\r', '\n'])
+                        .strip_suffix('*')
+                });
+            self.range.start + body.map_or(source.len() - 2, str::len)
+        } else {
+            self.range.end
+        };
+        let content = &text[(self.range.start + opening).min(end)..end];
+        content.strip_prefix(' ').unwrap_or(content)
+    }
 }
 
 /// Store only source byte spans and syntax kinds. Bodies and LSP coordinates are
@@ -289,6 +340,35 @@ impl Comments {
         self.0[group.start].range.start..self.0[group.end - 1].range.end
     }
 
+    /// Whether the translated body contains anything after whitespace and its
+    /// margin are removed, without building the body.
+    pub fn has_body(&self, text: &str, group: Range<usize>) -> bool {
+        let first = &self.0[group.start];
+        if matches!(first.kind, Kind::Block { .. }) && text[first.range.start..].starts_with("/*") {
+            let body = first.delimited_content(text);
+            let Some((opening, rest)) = body.split_once(['\r', '\n']) else {
+                return !body.trim().is_empty();
+            };
+            if !opening.trim().is_empty() && !decorative_opening(opening) {
+                return true;
+            }
+            let mut lines = rest.split(['\r', '\n']);
+            if lines
+                .clone()
+                .all(|line| blank_margin(line) || after_star(line).is_some())
+            {
+                return lines
+                    .filter_map(after_star)
+                    .any(|line| !line.trim().is_empty());
+            }
+            return lines.any(|line| !line.trim().is_empty());
+        }
+        self.0[group]
+            .iter()
+            .flat_map(|comment| comment.contents(text))
+            .any(|part| !part.trim().is_empty())
+    }
+
     /// The text of a group, as it is sent to be translated. The body of a
     /// block comment or a docstring of more than one line leaves out its
     /// margin, as [`without_margin`] does.
@@ -316,47 +396,7 @@ impl Comments {
                 // by the next comment's indent. Keep that original newline.
                 body.push_str(&gap[..newline_len(gap).unwrap()]);
             }
-            let opening = match comment.kind {
-                Kind::Line(LineKind::Rust(style)) => {
-                    if style.is_some() {
-                        3
-                    } else {
-                        2
-                    }
-                }
-                Kind::Contents(ref contents) => {
-                    for range in contents {
-                        body.push_str(&text[range.clone()]);
-                    }
-                    continue;
-                }
-                Kind::Line(LineKind::Python) => 1,
-                Kind::Line(LineKind::Haddock) => 4,
-                Kind::Line(LineKind::CFamily(prefix)) => prefix.len() as u8,
-                Kind::Line(
-                    LineKind::JavaScript(opening)
-                    | LineKind::CSharp(opening)
-                    | LineKind::Plain(opening),
-                )
-                | Kind::Block { opening, .. } => opening,
-            } as usize;
-            let end = if matches!(comment.kind, Kind::Block { .. }) {
-                // A GLSL block can end with a line splice between '*' and '/'.
-                let source = &text[comment.range.clone()];
-                let body = source
-                    .strip_suffix('/')
-                    .and_then(|prefix| prefix.strip_suffix(['\r', '\n']))
-                    .and_then(|prefix| {
-                        prefix
-                            .trim_end_matches(['\\', '\r', '\n'])
-                            .strip_suffix('*')
-                    });
-                comment.range.start + body.map_or(source.len() - 2, str::len)
-            } else {
-                comment.range.end
-            };
-            let content = &text[(comment.range.start + opening).min(end)..end];
-            body.push_str(content.strip_prefix(' ').unwrap_or(content));
+            body.extend(comment.contents(text));
         }
         body
     }
@@ -394,6 +434,28 @@ impl Comments {
         left_indent == right_indent
             && left_indent.chars().all(char::is_whitespace)
             && &gap[newline..] == right_indent
+    }
+}
+
+/// Whether this line is empty apart from whitespace used in a comment margin.
+fn blank_margin(line: &str) -> bool {
+    line.trim_start_matches([' ', '\t']).is_empty()
+}
+
+/// Whether the first line of a multiline `/*` comment is part of its opening.
+fn decorative_opening(line: &str) -> bool {
+    line.trim_matches([' ', '\t'])
+        .bytes()
+        .all(|byte| matches!(byte, b'*' | b'!'))
+}
+
+/// The line after its decorative star, if it starts with one.
+fn after_star(line: &str) -> Option<&str> {
+    let after = line.trim_start_matches([' ', '\t']).strip_prefix('*')?;
+    match after.as_bytes().first() {
+        None => Some(after),
+        Some(b' ' | b'\t') => Some(&after[1..]),
+        Some(_) => None,
     }
 }
 
@@ -436,32 +498,21 @@ fn without_margin(body: &str, stars: bool) -> String {
         return body.to_owned();
     }
     lines.push((rest, ""));
-    let blank = |line: &str| line.trim_start_matches([' ', '\t']).is_empty();
-    /// `line` after its decoration, if it starts with one.
-    fn star(line: &str) -> Option<&str> {
-        let after = line.trim_start_matches([' ', '\t']).strip_prefix('*')?;
-        match after.as_bytes().first() {
-            None => Some(after),
-            Some(b' ' | b'\t') => Some(&after[1..]),
-            Some(_) => None,
-        }
-    }
-    let opening = lines[0].0.trim_matches([' ', '\t']);
-    if stars && !opening.is_empty() && opening.bytes().all(|byte| matches!(byte, b'*' | b'!')) {
+    if stars && decorative_opening(lines[0].0) {
         lines[0].0 = "";
     }
     if stars
         && lines[1..]
             .iter()
-            .all(|(line, _)| blank(line) || star(line).is_some())
+            .all(|(line, _)| blank_margin(line) || after_star(line).is_some())
     {
         for (line, _) in &mut lines[1..] {
-            *line = star(line).unwrap_or(line);
+            *line = after_star(line).unwrap_or(line);
         }
     }
     let indent = lines[1..]
         .iter()
-        .filter(|(line, _)| !blank(line))
+        .filter(|(line, _)| !blank_margin(line))
         .map(|(line, _)| &line[..line.len() - line.trim_start_matches([' ', '\t']).len()])
         .reduce(|common, indent| {
             let shared = common
@@ -476,10 +527,10 @@ fn without_margin(body: &str, stars: bool) -> String {
     for (line, _) in &mut lines[1..] {
         *line = line
             .strip_prefix(indent)
-            .unwrap_or(if blank(line) { "" } else { line });
+            .unwrap_or(if blank_margin(line) { "" } else { line });
     }
-    let first = lines.iter().position(|(line, _)| !blank(line));
-    let last = lines.iter().rposition(|(line, _)| !blank(line));
+    let first = lines.iter().position(|(line, _)| !blank_margin(line));
+    let last = lines.iter().rposition(|(line, _)| !blank_margin(line));
     let (Some(first), Some(last)) = (first, last) else {
         return String::new();
     };

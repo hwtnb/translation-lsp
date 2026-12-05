@@ -90,18 +90,18 @@ impl<P: TranslationProvider> Server<P> {
 
     /// The menu as CodeLenses on a line above the first one, starting with
     /// the tab translation of the whole document if `tab` gives its target.
-    pub(super) fn menu_lenses(&self, tab: Option<Vec<Value>>) -> Vec<CodeLens> {
+    pub(super) fn menu_lenses(&self, tab: Option<[LensArgument; 1]>) -> Vec<LensItem> {
         let (state, command) = if self.settings.features.automatic_paused() {
             ("Off", AUTOMATIC_ON_COMMAND)
         } else {
             ("On", AUTOMATIC_OFF_COMMAND)
         };
-        let tab = tab.map(|target| {
+        let tab = tab.map(|arguments| {
             lens(
                 Range::default(),
                 "Translate in tab".into(),
                 LENS_DOCUMENT_COMMAND,
-                Some(target),
+                Some(arguments),
             )
         });
         let menu = [(format!("Auto-translate: {state}"), command)]
@@ -121,8 +121,8 @@ impl<P: TranslationProvider> Server<P> {
             }))
             .map(|(title, command)| lens(Range::default(), title, command, None));
         let mut lenses: Vec<_> = tab.into_iter().chain(menu).collect();
-        if let Some(first) = lenses.first_mut().and_then(|lens| lens.command.as_mut()) {
-            first.title = format!("Translation LSP: {}", first.title);
+        if let Some(first) = lenses.first_mut() {
+            first.command.title = format!("Translation LSP: {}", first.command.title);
         }
         lenses
     }

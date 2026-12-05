@@ -34,9 +34,11 @@ use std::{
 use crossbeam_channel::{RecvTimeoutError, Sender, after, bounded, never, select};
 use futures_util::{StreamExt, stream};
 use lsp_server::{Connection, ErrorCode, Message, Request, RequestId, Response, ResponseError};
+#[cfg(test)]
+use lsp_types::CodeLens;
 use lsp_types::{
     CancelParams, CodeAction, CodeActionKind, CodeActionOptions, CodeActionParams,
-    CodeActionProviderCapability, CodeLens, CodeLensOptions, CodeLensParams, Command,
+    CodeActionProviderCapability, CodeLensOptions, CodeLensParams, Command,
     DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
     ExecuteCommandOptions, ExecuteCommandParams, Hover, HoverContents, HoverParams,
     HoverProviderCapability, InitializeParams, InitializeResult, MarkupContent, MarkupKind,
@@ -84,7 +86,7 @@ use crate::{
 
 use super::{
     activity::{Activity, Phase, Problem, Work},
-    document::{Comment, Document},
+    document::Document,
     preview::{
         Preview,
         cache::{Cache, Lens, Stored, overlaps},
@@ -140,6 +142,31 @@ struct TranslationTarget {
     session: u64,
     range: Range,
     target_language: String,
+}
+
+/// A CodeLens with a command that is ready to run.
+#[derive(Serialize)]
+struct LensItem {
+    range: Range,
+    command: LensCommand,
+}
+
+/// The command and its optional single argument sent with a CodeLens.
+#[derive(Clone, Serialize)]
+struct LensCommand {
+    title: String,
+    command: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    arguments: Option<[LensArgument; 1]>,
+}
+
+/// The argument of a CodeLens command, serialized as the argument's own value.
+#[derive(Clone, Serialize)]
+#[serde(untagged)]
+enum LensArgument {
+    Target(TranslationTarget),
+    Ticket(u64),
+    Document(Uri),
 }
 
 struct Administration<C> {
@@ -384,7 +411,10 @@ fn finish_initialize(
     id: RequestId,
     initialized: InitializeResult,
 ) -> ServerResult<()> {
-    let response = Response::new_ok(id, serde_json::to_value(initialized)?);
+    let response = Response {
+        id,
+        response_result: Ok(serde_json::to_value(initialized)?),
+    };
     connection.sender.send(response.into())?;
     match connection.receiver.recv()? {
         Message::Notification(notification) if notification.method == Initialized::METHOD => Ok(()),
@@ -880,8 +910,7 @@ impl<P: TranslationProvider> Server<P> {
                 .and_then(to_value)
                 .map(Some),
             CodeLensRequest::METHOD => parse(request.params)
-                .and_then(|params| self.code_lenses(params))
-                .and_then(to_value)
+                .and_then(|params| self.code_lens_response(params))
                 .map(Some),
             HoverRequest::METHOD => {
                 parse(request.params).and_then(|params| self.hover(id.clone(), params))
@@ -1071,6 +1100,17 @@ impl<P: TranslationProvider> Server<P> {
         Ok(translations)
     }
 
+    /// Converts the document's CodeLenses to the LSP result in one pass.
+    fn code_lens_response(&mut self, params: CodeLensParams) -> RequestResult<Value> {
+        to_value(self.collect_code_lenses(params)?)
+    }
+
+    /// Reads the same response through the LSP types for server tests.
+    #[cfg(test)]
+    fn code_lenses(&mut self, params: CodeLensParams) -> RequestResult<Vec<CodeLens>> {
+        parse(self.code_lens_response(params)?)
+    }
+
     /// The CodeLenses of a document. Markdown and Plain Text get the menu on
     /// a line above the first one, with the tab translation of the document.
     /// In code, a comment gets Translate until it has a translation, a
@@ -1082,7 +1122,7 @@ impl<P: TranslationProvider> Server<P> {
     /// one in progress, Cancel. With `comment_lens`, the comments with
     /// nothing yet are looked up in the stored translations, and CodeLenses
     /// are asked for again when one is found.
-    fn code_lenses(&mut self, params: CodeLensParams) -> RequestResult<Vec<CodeLens>> {
+    fn collect_code_lenses(&mut self, params: CodeLensParams) -> RequestResult<Vec<LensItem>> {
         let uri = params.text_document.uri;
         let limit = Duration::from_millis(self.settings.comment_parse_timeout_ms);
         let Some(document) = self.documents.get_mut(&uri) else {
@@ -1094,13 +1134,10 @@ impl<P: TranslationProvider> Server<P> {
                 .settings
                 .features
                 .enables(Feature::CommentLens, document.language);
-        let comments = if !comment_lines {
-            Vec::new()
-        } else {
-            let comments = document.comments(&uri, limit);
+        if comment_lines {
+            document.read_comment_ranges(&uri, limit);
             report_comment_failure(&self.ui, &uri, document)?;
-            comments
-        };
+        }
         let context = self.provider.context().ok();
         // As in Hover, results of another account or key are not shown.
         if let Some(context) = &context {
@@ -1114,14 +1151,13 @@ impl<P: TranslationProvider> Server<P> {
                 .features
                 .enables(Feature::SelectionAction, document.language);
         let target = |range| {
-            to_value(TranslationTarget {
+            Some([LensArgument::Target(TranslationTarget {
                 uri: uri.clone(),
                 version: document.version,
                 session: document.session,
                 range,
                 target_language: self.settings.target_language.clone(),
-            })
-            .map(|target| Some(vec![target]))
+            })])
         };
         // Zed shows the CodeLenses of one line on one line, separated by `|`.
         let mut lenses = Vec::new();
@@ -1133,7 +1169,7 @@ impl<P: TranslationProvider> Server<P> {
                             range,
                             label_shown(lens_title(translation), self.ui.capabilities.theme_icons),
                             SHOW_COMMAND,
-                            target(range)?,
+                            target(range),
                         ));
                     }
                     Lens::Failed => {
@@ -1141,13 +1177,13 @@ impl<P: TranslationProvider> Server<P> {
                             range,
                             "Translation failed".into(),
                             SHOW_COMMAND,
-                            target(range)?,
+                            target(range),
                         ));
                         lenses.push(lens(
                             range,
                             "Retry".into(),
                             LENS_RETRY_COMMAND,
-                            target(range)?,
+                            target(range),
                         ));
                     }
                 }
@@ -1170,7 +1206,7 @@ impl<P: TranslationProvider> Server<P> {
                     range,
                     "Cancel".into(),
                     CANCEL_COMMAND,
-                    Some(vec![to_value(ticket)?]),
+                    Some([LensArgument::Ticket(ticket)]),
                 ));
             }
         }
@@ -1185,7 +1221,7 @@ impl<P: TranslationProvider> Server<P> {
                             .features
                             .enables(Feature::DocumentAction, document.language) =>
                 {
-                    target(range)?
+                    target(range)
                 }
                 _ => None,
             };
@@ -1200,24 +1236,30 @@ impl<P: TranslationProvider> Server<P> {
                 ranges.push(lens.range);
             }
         }
-        for &Comment { range, .. } in &comments {
-            if seen.insert(range) {
-                if translates {
-                    lenses.push(lens(
-                        range,
-                        "Translate".into(),
-                        LENS_TRANSLATE_COMMAND,
-                        target(range)?,
-                    ));
+        if comment_lines {
+            for comment in document.comment_ranges() {
+                let range = comment.range;
+                if seen.insert(range) {
+                    if translates {
+                        lenses.push(lens(
+                            range,
+                            "Translate".into(),
+                            LENS_TRANSLATE_COMMAND,
+                            target(range),
+                        ));
+                    }
+                    ranges.push(range);
                 }
-                ranges.push(range);
             }
         }
-        let menu = ServerCommand::Menu(Some(uri.clone())).command("Settings".into())?;
-        lenses.extend(ranges.into_iter().map(|range| CodeLens {
+        let menu = LensCommand {
+            title: "Settings".into(),
+            command: MENU_COMMAND,
+            arguments: Some([LensArgument::Document(uri.clone())]),
+        };
+        lenses.extend(ranges.into_iter().map(|range| LensItem {
             range,
-            command: Some(menu.clone()),
-            data: None,
+            command: menu.clone(),
         }));
         if !comment_lines {
             let mut menu = self.menu_lenses(None);
@@ -1225,7 +1267,7 @@ impl<P: TranslationProvider> Server<P> {
             return Ok(menu);
         }
         if let Some(context) = context {
-            self.look_up_stored(&uri, context, comments);
+            self.look_up_stored(&uri, context);
         }
         Ok(lenses)
     }
@@ -1423,15 +1465,19 @@ fn hover_eligible<C>(preview: &Preview<C>, position: Position, remaining: &str) 
 }
 
 /// A CodeLens above `range` that runs `command`.
-fn lens(range: Range, title: String, command: &str, arguments: Option<Vec<Value>>) -> CodeLens {
-    CodeLens {
+fn lens(
+    range: Range,
+    title: String,
+    command: &'static str,
+    arguments: Option<[LensArgument; 1]>,
+) -> LensItem {
+    LensItem {
         range,
-        command: Some(Command {
+        command: LensCommand {
             title,
-            command: command.into(),
+            command,
             arguments,
-        }),
-        data: None,
+        },
     }
 }
 
@@ -1525,12 +1571,9 @@ fn respond(
     id: RequestId,
     result: RequestResult<Value>,
 ) -> ServerResult<()> {
-    let response = match result {
-        Ok(value) => Response::new_ok(id, value),
-        Err(error) => Response {
-            id,
-            response_result: Err(error),
-        },
+    let response = Response {
+        id,
+        response_result: result,
     };
     connection.sender.send(response.into())?;
     Ok(())

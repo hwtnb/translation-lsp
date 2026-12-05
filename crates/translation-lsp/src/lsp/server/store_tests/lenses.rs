@@ -77,17 +77,40 @@ fn lines(first: [&str; 2], second: [&str; 2]) -> BTreeMap<u32, Vec<String>> {
 }
 
 #[test]
+fn code_lenses_skip_an_empty_store_until_a_translation_is_saved() {
+    let provider = Counter::default();
+    let mut editor = Editor::new(provider.clone(), json!({}), None);
+    let uri = editor.open("a.rs", "rust", CODE);
+    let other = editor.open("b.rs", "rust", "// Alpha comment.\n");
+    let changes = editor.server.store.changes();
+    for _ in 0..2 {
+        assert_eq!(editor.lens_lines(&uri), lines(TRANSLATE, TRANSLATE));
+        assert!(!editor.server.lookups.is_running());
+        assert_eq!(editor.lookups(), 0);
+    }
+
+    editor.hover(&other, FIRST);
+    assert_ne!(editor.server.store.changes(), changes);
+    assert_eq!(editor.lens_lines(&uri), lines(TRANSLATE, TRANSLATE));
+    assert_eq!(editor.lookups(), 1);
+    editor.take_stored();
+    assert_eq!(editor.lens_lines(&uri), lines(TRANSLATED, TRANSLATED));
+    assert_eq!(editor.lookups(), 1);
+    assert_eq!(provider.sent(), ["Alpha comment."]);
+}
+
+#[test]
 fn a_translation_of_the_same_comment_elsewhere_shows_in_its_code_lens() {
     let provider = Counter::default();
     let mut editor = Editor::new(provider.clone(), json!({}), None);
     let uri = editor.open("a.rs", "rust", CODE);
     assert_eq!(editor.lens_lines(&uri), lines(TRANSLATE, TRANSLATE));
-    editor.take_stored();
+    assert_eq!(editor.lookups(), 0);
     editor.hover(&uri, FIRST);
     assert_eq!(editor.lens_lines(&uri), lines(TRANSLATED, TRANSLATE));
     editor.take_stored();
     assert_eq!(editor.lens_lines(&uri), lines(TRANSLATED, TRANSLATED));
-    assert_eq!(editor.lookups(), 2);
+    assert_eq!(editor.lookups(), 1);
     assert!(editor.hover_is_ready(&uri, SECOND));
     assert_eq!(provider.sent(), ["Alpha comment."]);
     assert!(editor.server.scheduler.translations().is_empty());
@@ -111,12 +134,13 @@ fn after_a_restart_with_disk_cache_code_lenses_show_stored_translations() {
         let mut editor = Editor::new(provider.clone(), settings, Some(scratch.translations()));
         let uri = editor.open("a.rs", "rust", CODE);
         assert_eq!(editor.lens_lines(&uri), lines(TRANSLATE, TRANSLATE));
-        editor.take_stored();
         if !enabled {
+            assert_eq!(editor.lookups(), 0);
             assert_eq!(editor.lens_lines(&uri), lines(TRANSLATE, TRANSLATE));
             assert!(!editor.hover_is_ready(&uri, FIRST));
             continue;
         }
+        editor.take_stored();
         assert_eq!(editor.lens_lines(&uri), lines(TRANSLATED, TRANSLATED));
         // Hover shows it from the cache, and deleting it forgets it.
         assert!(editor.hover_is_ready(&uri, FIRST));
@@ -237,7 +261,12 @@ fn a_full_cache_drops_nothing_for_a_stored_translation() {
 #[test]
 fn comments_without_stored_translations_are_not_looked_up_again_in_the_same_state() {
     let provider = Counter::default();
-    let mut editor = Editor::new(provider.clone(), json!({}), None);
+    let scratch = Scratch::new();
+    let mut editor = Editor::new(
+        provider.clone(),
+        json!({"disk_cache": {"enabled": true}}),
+        Some(scratch.translations()),
+    );
     let uri = editor.open("a.rs", "rust", CODE);
     editor.lens_lines(&uri);
     editor.take_stored();
@@ -271,10 +300,12 @@ fn deleting_a_translation_found_for_a_code_lens_sends_the_next_hover() {
     editor.lens_lines(&uri);
     editor.take_stored();
     assert_eq!(editor.lens_lines(&uri), lines(TRANSLATED, TRANSLATED));
+    let lookups = editor.lookups();
     let target = editor.target(&uri, SECOND_COMMENT);
     editor.execute(DELETE_COMMAND, json!([target]));
     assert_eq!(editor.lens_lines(&uri), lines(TRANSLATED, TRANSLATE));
-    editor.take_stored();
+    assert_eq!(editor.lookups(), lookups);
+    assert_eq!(provider.sent().len(), 1);
     editor.hover(&uri, SECOND);
     assert_eq!(provider.sent().len(), 2);
 }
@@ -504,6 +535,10 @@ fn the_lookup_thread_starts_with_the_first_lookup() {
     editor.lens_lines(&uri);
     assert!(!editor.server.lookups.is_running());
     let uri = editor.open("b.rs", "rust", CODE);
+    editor.lens_lines(&uri);
+    assert!(!editor.server.lookups.is_running());
+    editor.hover(&uri, FIRST);
+    assert!(!editor.server.lookups.is_running());
     editor.lens_lines(&uri);
     assert!(editor.server.lookups.is_running());
     editor.take_stored();

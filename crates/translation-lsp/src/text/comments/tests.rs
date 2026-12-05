@@ -1,9 +1,133 @@
 use std::{
+    fs,
+    path::Path,
     thread,
     time::{Duration, Instant},
 };
 
+use reqwest::Url;
+
 use super::*;
+
+#[test]
+fn testing_for_a_comment_body_matches_the_text_sent() {
+    let uri = "untitled:sample".parse().unwrap();
+    for (language, text) in [
+        (Language::Rust, "//\u{a0}\r\n//\t\r\nfn f() {}\r\n// 🚀"),
+        (Language::C, "/** */"),
+        (Language::C, "/**\r\n *\r\n */"),
+        (Language::C, "/*!\r * \u{a0}\r */"),
+        (Language::C, "/**\n *\n \u{a0}\n */"),
+        (Language::C, "/**\n **\n */"),
+        (Language::C, "/**\n * text\n */"),
+        (Language::C, "/****\n */"),
+        (Language::C, "/*!*\n *\n */"),
+        (Language::C, "/****\n * text\n */"),
+        (Language::C, "/**** heading\n */"),
+        (Language::Python, "'''\n  \u{a0}\n  '''\n"),
+        (Language::Python, "'''\n  text\n  '''\n"),
+    ] {
+        let comments = Comments::parse(language, &uri, text, Duration::from_secs(10)).unwrap();
+        let groups = comments.groups(text);
+        assert!(!groups.is_empty(), "{language:?}: {text:?}");
+        for group in groups {
+            let body = comments.body(text, group.clone());
+            assert_eq!(
+                comments.has_body(text, group),
+                !body.trim().is_empty(),
+                "{language:?}: {text:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn testing_for_a_comment_body_matches_the_text_sent_in_every_sample() {
+    let mut directories = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples")];
+    let mut files = 0;
+    let mut groups = 0;
+    let mut skipped = Vec::new();
+    while let Some(directory) = directories.pop() {
+        for entry in fs::read_dir(&directory).unwrap() {
+            let entry = entry.unwrap();
+            let path = entry.path();
+            let file_type = entry.file_type().unwrap();
+            if file_type.is_dir() {
+                directories.push(path);
+                continue;
+            }
+            if !file_type.is_file() {
+                continue;
+            }
+            let Some(language) = sample_language(&path) else {
+                skipped.push(path);
+                continue;
+            };
+            let uri = Url::from_file_path(&path)
+                .unwrap()
+                .as_str()
+                .parse()
+                .unwrap();
+            let text = fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+            let comments = Comments::parse(language, &uri, &text, Duration::from_secs(10))
+                .unwrap_or_else(|failure| panic!("{} ({language:?}): {failure:?}", path.display()));
+            files += 1;
+            for group in comments.groups(&text) {
+                groups += 1;
+                let range = comments.range(group.clone());
+                let body = comments.body(&text, group.clone());
+                assert_eq!(
+                    comments.has_body(&text, group),
+                    !body.trim().is_empty(),
+                    "{} ({language:?}), bytes {range:?}",
+                    path.display()
+                );
+            }
+        }
+    }
+    assert!(files > 0 && groups > 0);
+    eprintln!(
+        "Checked {groups} comment groups in {files} sample files; skipped {}: {skipped:?}",
+        skipped.len()
+    );
+}
+
+/// The comment reader used for a sample's file name or extension.
+fn sample_language(path: &Path) -> Option<Language> {
+    let language = match path.file_name()?.to_str()? {
+        "Dockerfile" => Language::Dockerfile,
+        "Makefile" => Language::Make,
+        "compose.yaml" => Language::DockerCompose,
+        _ => match path.extension()?.to_str()? {
+            "clj" => Language::Clojure,
+            "cs" => Language::CSharp,
+            "erl" => Language::Erlang,
+            "ex" => Language::Elixir,
+            "frag" => Language::Glsl,
+            "fsx" => Language::FSharp,
+            "hs" => Language::Haskell,
+            "js" | "jsx" => Language::JavaScript,
+            "kt" => Language::Kotlin,
+            "lean" => Language::Lean,
+            "md" => Language::Markdown,
+            "ml" => Language::OCaml,
+            "mli" => Language::OCamlInterface,
+            "ps1" => Language::PowerShell,
+            "py" => Language::Python,
+            "rb" => Language::Ruby,
+            "rs" => Language::Rust,
+            "sh" => Language::ShellScript,
+            "tf" => Language::Terraform,
+            "tfvars" => Language::TerraformVars,
+            "ts" => Language::TypeScript,
+            "tsx" => Language::TypeScriptReact,
+            "txt" => Language::PlainText,
+            extension => return Language::from_id(extension),
+        },
+    };
+    Some(language)
+}
 
 fn parsed(language: &str, uri: &Uri, text: &str) -> Comments {
     Comments::parse(

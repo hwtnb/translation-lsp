@@ -17,10 +17,7 @@ use crossbeam_channel::{Receiver, unbounded};
 
 use super::*;
 use crate::{
-    lsp::{
-        document::Comment,
-        preview::{Form, markdown::Urls},
-    },
+    lsp::preview::{Form, markdown::Urls},
     store::{Content, Key, Sent},
 };
 
@@ -325,21 +322,22 @@ fn in_progress<C>(scheduler: &Scheduler<C>, uri: &Uri, range: Range) -> bool {
 
 impl<P: TranslationProvider> Server<P> {
     /// Starts a lookup, with `context`, of the stored translations of the
-    /// `comments` of `uri` that no result or translation in progress
+    /// comments of `uri` that no result or translation in progress
     /// overlaps, unless the document was looked up in the same state. A
     /// lookup in progress for the document defers it until that one ends.
-    pub(super) fn look_up_stored(
-        &mut self,
-        uri: &Uri,
-        context: P::Context,
-        comments: Vec<Comment>,
-    ) {
-        if comments.is_empty() || matches!(self.lookups.thread, Thread::Stopped) {
+    pub(super) fn look_up_stored(&mut self, uri: &Uri, context: P::Context) {
+        if matches!(self.lookups.thread, Thread::Stopped)
+            || (!self.store.disk_enabled() && self.store.is_empty())
+        {
             return;
         }
         let Some(document) = self.documents.get(uri) else {
             return;
         };
+        let comments = document.comment_ranges();
+        if comments.is_empty() {
+            return;
+        }
         let state = State {
             version: document.version,
             session: document.session,
@@ -380,10 +378,13 @@ impl<P: TranslationProvider> Server<P> {
                 complete = false;
                 continue;
             }
+            let Some(body) = document.comment_body(comment) else {
+                continue;
+            };
             candidates.push(Candidate {
                 memory_only: read.is_some_and(|ranges| ranges.contains(&comment.range)),
                 range: comment.range,
-                body: comment.body,
+                body,
             });
         }
         if candidates.is_empty() {
