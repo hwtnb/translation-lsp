@@ -125,7 +125,7 @@ fn yaml(text: &str) -> Vec<Comment> {
     // The scanner reports its first error after the comments before it.
     Scanner::new(StrInput::new(text))
         .map_while(Result::ok)
-        .filter(|token| matches!(token.token_type(), TokenType::Comment(_)))
+        .filter(|token| matches!(token.token_type(), TokenType::Comment { .. }))
         .filter_map(|token| token.span().byte_range())
         .map(|range| Comment::line(range, 1))
         .collect()
