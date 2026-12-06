@@ -106,6 +106,8 @@ An explicit temporary service error, including an overload reported after HTTP 2
 
 Usage limits, account restrictions, and configuration errors pause automatic translation and return an error. After fixing the cause, run a selection or document translation explicitly. Automatic translation resumes when that succeeds; restarting or reconnecting is not needed.
 
-Work accepted before the pause sends no new request. Range translations keep their failure. Symbol Hover records a failure only if the passage was sent. Queued requests do not each report the pause. The providers that take an API key also pause for billing, key, model, and permission errors; see Errors and pauses on the [Anthropic API](providers/anthropic.md#errors-and-pauses), [OpenAI API](providers/openai-api.md#errors-and-pauses), and [OpenAI-compatible API](providers/openai-compatible.md#errors-and-pauses) pages.
+Work accepted before the pause sends no new request. Range translations keep their failure. Symbol Hover records a failure only if the passage was sent. Queued requests do not each report the pause.
+
+The providers that take an API key also pause for billing, key, model, language-code, and permission errors. See Errors and pauses on the [Anthropic API](providers/anthropic.md#errors-and-pauses), [OpenAI API](providers/openai-api.md#errors-and-pauses), and [OpenAI-compatible API](providers/openai-compatible.md#errors-and-pauses) pages, as well as [DeepL API](providers/deepl.md#errors-and-pauses), [Google Cloud Translation](providers/google-translate.md#errors-and-pauses), and [PLaMo Translate](providers/plamo-translate.md#errors-and-pauses).
 
 When a document is sent in parts, the success of one part counts as a successful explicit translation, even when the document fails as a whole.

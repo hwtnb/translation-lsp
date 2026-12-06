@@ -113,7 +113,7 @@ VS Codeでは、`translationLsp.provider.document.model` に `anthropic/claude-s
 - `Replace OpenAI-compatible API key` は、同じ端末を開き、保存済みのキーを別のキーに置き換えます。
 - `Remove OpenAI-compatible API key` は、確認のあと、お使いのコンピューターからこのサービスのキーのファイルを削除します。進行中の翻訳は取り消し、表示済みの訳文は破棄します。以後の要求にはキーを付けません。キーそのものは、サービスで削除するまで有効です。
 
-メニューはMarkdownとPlain Textの文書に出ます。ほかの文書では、キーなしの要求をサービスが拒否したときなど、翻訳に失敗した範囲にだけ出ます。それ以外のときにキーを保存、置き換え、削除するには、MarkdownかPlain Textのファイルを開いてください。
+メニューはMarkdownとプレーンテキストの文書に出ます。ほかの文書では、キーなしの要求をサービスが拒否したときなど、翻訳に失敗した範囲にだけ出ます。それ以外のときにキーを保存、置き換え、削除するには、Markdownかプレーンテキストのファイルを開いてください。
 
 端末の開き方は、Anthropic APIのキーと同じで、そのページの[端末のウィンドウが開かないとき](anthropic.md#端末のウィンドウが開かないとき)で説明します。`Save OpenAI-compatible API key` と `Replace OpenAI-compatible API key` のあとには通知が出ます。通知には、ウィンドウが開かないときに自分で実行するコマンドが入っています。言語サーバーのパスに、`api-key` とサービスのアドレスを続けたものです。例: `api-key https://openrouter.ai`。
 

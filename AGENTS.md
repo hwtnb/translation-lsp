@@ -30,7 +30,7 @@ relative to the repository root.
   `anthropic-key`, `deepl-key`, and `api-key` commands on a pseudo-terminal, for
   macOS and Linux.
 - `xtask`: development-only packaging of the server and the VS Code extension,
-  license collection, and artifact checks.
+  license collection, artifact checks, and native server benchmarks (`bench`).
 - `README.md` and `docs/`: canonical English usage and development documentation.
   `README.md` is the entry point; `docs/` holds the details. `README.ja.md` and
   `docs/ja/` provide the Japanese version under the same file names. Consult the
@@ -60,7 +60,8 @@ relative to the repository root.
   dispatch. Put provider-specific behavior under `src/providers/`.
 - Target Windows, macOS, and Linux. Document OS-specific prerequisites and paths;
   use OS-neutral editor action names in shared instructions. Keep all three
-  platforms in CI, and distinguish build checks from actual Zed verification.
+  platforms in CI, and distinguish build checks from actual editor verification
+  in Zed and VS Code.
 - Write a comment that says what an item is or does, such as a function, type,
   field, variant, or constant, as a doc comment (`///`, or `//!` for a module).
   Keep `//` for reasons about particular lines and for a comment that covers
@@ -69,7 +70,13 @@ relative to the repository root.
   messages in English regardless of the translation target language. Localize
   the VS Code extension's own UI in English and Japanese using the VS Code
   display language. Update the affected pages in both languages for user-facing
-  changes.
+  changes. In Japanese prose, put no space between ordinary English words and
+  Japanese text, put one ASCII space between inline code (including linked
+  inline code) and adjacent Japanese characters (none next to Japanese
+  punctuation or brackets), and write a katakana long vowel (`ー`) on words
+  ending in `-er`, `-or`, or `-ar`, and none on words ending in `-y` except
+  established forms such as `ポリシー` (e.g., `エディター`, `ブラウザー`,
+  `コンパイラー`; `メモリ`, `ディレクトリ`, `ライブラリ`, `クエリ`).
 - Use `major.minor` Cargo compatibility ranges and track `Cargo.lock`. Any exact
   pin needs a documented compatibility reason. Keep Oxc crates on the same release
   line; consult the Unicode compatibility note in `docs/development/README.md`
@@ -237,13 +244,25 @@ cargo build -p translation-lsp --release --locked
 cargo build -p translation-lsp-extension --target wasm32-wasip2 --release --locked
 ```
 
-The WASM build requires the `wasm32-wasip2` Rust target. For documentation-only
-changes, check referenced paths and commands and run `git diff --check`.
+The WASM build requires the `wasm32-wasip2` Rust target. For changes under
+`vscode-extension`, run from `vscode-extension`:
+
+```sh
+npm run check
+npm run lint
+npm run format:check
+npm run test
+npm run package
+```
+
+For documentation-only changes, check referenced paths and commands and run
+`git diff --check`.
 
 Verify changed behavior with focused tests. For UI changes, inspect the actual
-Zed interaction when available. Report unit tests, stdio tests, WASM builds,
-Zed UI checks, and live-provider checks separately; do not claim one proves the
-others. State checks that could not be run.
+Zed and VS Code interactions when available. Report unit tests, stdio tests,
+WASM builds, VS Code checks, Zed and VS Code UI checks, and live-provider
+checks separately; do not claim one proves the others. State checks that could
+not be run.
 
 ## Repository hygiene
 

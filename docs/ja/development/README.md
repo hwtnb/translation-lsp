@@ -19,9 +19,11 @@ cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
+リリースビルドはシンボルを除き、thin LTOを使います（`Cargo.toml`）。
+
 ## モックのプロバイダー
 
-設定で `"provider": { "name": "mock" }` にすると、サーバーはモックのプロバイダーを使います。文章を外部へ送らず、同梱サンプルの決まった日本語訳を返すため、アカウントやAPIキーなしでZedでの流れを確かめられます。
+設定で `"provider": { "name": "mock" }` にすると、サーバーはモックのプロバイダーを使います。文章を外部へ送らず、同梱サンプルの決まった日本語訳を返すため、アカウントやAPIキーなしでZedとVS Codeでの流れを確かめられます。
 
 モックのプロバイダーは、下のコメントのサンプルと「モック」と書いたサンプル、その改行の違い、語 `retry_count` だけに対応します。ほかの本文や日本語以外の訳先ではエラーを返します。ホバーの見出しには `Mock translation (fixed sample)` と表示します。
 
@@ -69,14 +71,14 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 | --- | --- | --- |
 | [samples/hover.rs](../../../samples/hover.rs)、[samples/hover.java](../../../samples/hover.java)、[samples/hover.py](../../../samples/hover.py) | モック | 訳文の見出し、リスト、表、コード、URLをホバーがどう表示するか。`hover.java` にはJavadocのコメントが、`hover.py` には節のあるドキュメンテーション文字列があります。`hover.rs` の `report` のコメントには `--`、引用符、`...` があり、CodeLensのカードでも書いたとおりに表示されます。 |
 | [samples/paragraph.md](../../../samples/paragraph.md) | モック | 段落を選択し、コードアクションの `Translate selection to Japanese (ja)` を実行してから、選択範囲にマウスポインターを重ねます。単語の説明を見るには、`retry_count` だけを選択して、同じ操作を実行します。モックのプロバイダーでは、Markdownは手動実行が必要です。 |
-| [samples/document.txt](../../../samples/document.txt) | モックと実際 | Plain Textのサンプルです。最初の段落は `paragraph.md` の段落と同じで、モックのプロバイダーで選択の翻訳と単語の説明を試せます。その後の2つの段落は、実際のプロバイダーでタブでの翻訳を試すためのものです。 |
+| [samples/document.txt](../../../samples/document.txt) | モックと実際 | プレーンテキストのサンプルです。最初の段落は `paragraph.md` の段落と同じで、モックのプロバイダーで選択の翻訳と単語の説明を試せます。その後の2つの段落は、実際のプロバイダーでタブでの翻訳を試すためのものです。 |
 | [samples/document.md](../../../samples/document.md) | 実際 | タブで開いた翻訳がMarkdownを保つことと、コードだけやリンク先だけを選択しても自動の翻訳が始まらないこと。サンプルには、見出し、リスト、表、コードブロック、行の中のコード、強調と、3種類のリンクがあります。`https` のURL、文書の中の見出し、同じフォルダーのファイルへのリンクです。 |
 | [samples/languages.rs](../../../samples/languages.rs) | 実際 | 翻訳先の言語だとしてホバーが訳さないのがどのコメントか。[翻訳先の言語ですでに書かれた文章](#翻訳先の言語ですでに書かれた文章)を参照してください。 |
 | [samples/languages.md](../../../samples/languages.md) | 実際 | `features.automatic_selection` を `true`、`target_language` を `ja` にして段落を選択すると、日本語の2つの段落にはホバーが出ず、英語の段落には出ること。 |
 | [samples/long-document.md](../../../samples/long-document.md) | モック | 部分に分けて送る翻訳。[部分に分けて送る翻訳](#部分に分けて送る翻訳)を参照してください。 |
 | [samples/context-limit.md](../../../samples/context-limit.md) | 実際 | お使いのコンピューターのモデルのコンテキストを確かめるための長い文書。コンテキストはコンピューターによって違い、変えることもできます。`plamo_translate` で、コンテキストがこの文書より小さいときに `Translate document to Japanese (ja) and open in tab` を実行すると、コンテキストの上限のエラーになります。`document_split` を有効にすると、各部分が収まれば訳が開きます。[長い文章](../providers/plamo-translate.md#長い文章)を参照してください。 |
 | [samples/repeated.rs](../../../samples/repeated.rs) | モックと実際 | 依頼を送らずに表示する訳文。[繰り返しの翻訳](#繰り返しの翻訳)を参照してください。 |
-| [samples/comment.rs](../../../samples/comment.rs) | モック | VS Codeでは、コメントの後ろの `Settings` で、ウィンドウの上部にメニューの一覧が開きます。題名は `Automatic translation: On (comment Hover, symbol Hover, and automatic selection translation)` です。`Turn off automatic translation` を選ぶと、次のメニューは `Off` になります。翻訳のあと、`Delete all cached translations` はモーダルのダイアログで先に確かめ、`キャンセル` で残します。 |
+| [samples/comment.rs](../../../samples/comment.rs) | モック | VS Codeでは、コメントの後ろの `Settings` で、ウィンドウの上部にメニューの一覧が開きます。題名は `Automatic translation: On (comment Hover, symbol Hover, and automatic selection translation)` です。`Turn off automatic translation` を選ぶと、次のメニューは `Off` になります。翻訳のあと、`Delete all cached translations` はモーダルのダイアログで先に確かめ、「キャンセル」で残します。 |
 | [samples/comment.rs](../../../samples/comment.rs) | Anthropic API | `anthropic_api` では、コードアクションの `Anthropic API key…` で、題名が `Anthropic API key` のメニューが開きます。`Save Anthropic API key` は、キーを尋ねる端末を開きます。キーを保存したあとの `Remove Anthropic API key` は、モーダルのダイアログで先に確かめます。どちらもAPIを呼びません。 |
 | [samples/icons.rs](../../../samples/icons.rs) | モックと実際 | VS Codeで、訳文の中の `$(sync)` と `$(file)` が、ホバー、CodeLensの行、その行から開いた文で、コードの中でも書いたとおりに見えること。モックの訳文は `$(sync)` で始まります。 |
 | [samples/symbol-hover.ts](../../../samples/symbol-hover.ts) | モックと実際 | VS Codeで、組み込みのTypeScriptの拡張機能を使います。`const limit` の行の `retryLimit` にホバーすると、説明の訳文が、太字、リンク、例のコードとともに出ます。`Waiting` と `url` には1文ずつ出ます。`withoutDescription` には訳文が出ず、翻訳も始まりません。`limit` の上のコメントにホバーすると、コメントの訳文だけが出ます。 |
@@ -86,7 +88,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 
 ### 翻訳先の言語ですでに書かれた文章
 
-[samples/languages.rs](../../../samples/languages.rs) には、次のコメントがあります。
+[samples/languages.rs](../../../samples/languages.rs)には、次のコメントがあります。
 
 - 英語、日本語、コードとURLを含む日本語
 - 英語と日本語が半分ずつのもの
@@ -96,13 +98,13 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 
 ### 部分に分けて送る翻訳
 
-`document_split` を `{"enabled": true, "chunk_kib": 1}` にします。すると、`Translate document to Japanese (ja) and open in tab` は [samples/long-document.md](../../../samples/long-document.md) を4つの部分に分けて送ります。そのうち1つは節 `Closing connections` の途中から始まり、この節のコードブロックには `#` で始まる行があります。
+`document_split` を `{"enabled": true, "chunk_kib": 1}` にします。すると、`Translate document to Japanese (ja) and open in tab` は[samples/long-document.md](../../../samples/long-document.md)を4つの部分に分けて送ります。そのうち1つは節 `Closing connections` の途中から始まり、この節のコードブロックには `#` で始まる行があります。
 
 モックのプロバイダーは、このサンプルを部分に分けて送ったときだけ訳します。`document_split` がないときや、`chunk_kib` が大きくて分かれないときは、1つのまま送ります。そのときは、同梱のサンプルしか扱えないという誤りを返します。
 
 ### 繰り返しの翻訳
 
-[samples/repeated.rs](../../../samples/repeated.rs) には、`comment.rs` のコメントを2つと、実際のプロバイダー用のドキュメントコメントを2つ入れています。片方にホバーしてからもう片方にホバーすると、2つ目は依頼を送らずに表示します。[キャッシュ](../behavior.md#キャッシュ)で説明するとおりです。[`disk_cache`](../configuration.md#ディスクキャッシュ) を有効にすると、Zedを起動し直したあとも依頼を送らずに表示します。
+[samples/repeated.rs](../../../samples/repeated.rs)には、`comment.rs` のコメントを2つと、実際のプロバイダー用のドキュメントコメントを2つ入れています。片方にホバーしてからもう片方にホバーすると、2つ目は依頼を送らずに表示します。[キャッシュ](../behavior.md#キャッシュ)で説明するとおりです。[`disk_cache`](../configuration.md#ディスクキャッシュ) を有効にすると、言語サーバーを起動し直したあとも依頼を送らずに表示します。
 
 モックのプロバイダーで `disk_cache` を有効にすると、そのフォルダーのファイルの数を前後で数えて、タブが新しく送った部分の数を確かめられます。例えば、次のようにします。
 
@@ -118,7 +120,7 @@ stdioのテストは、実行ファイルを `--mock-delay-ms <ミリ秒>`、`--
 
 ## VS Codeの拡張
 
-`vscode-extension` には、TypeScriptで書いたVS Codeの拡張があります。設定に書いた場所のサーバーを、書いていなければ自分の `server` フォルダーのサーバーを起動し、サーバーが送るものをVS Codeの部品で見せます。Node.js 22.18以降で、そのディレクトリーで次のコマンドを実行します。
+`vscode-extension` には、TypeScriptで書いたVS Codeの拡張があります。設定に書いた場所のサーバーを、書いていなければ自分の `server` フォルダーのサーバーを起動し、サーバーが送るものをVS Codeの部品で見せます。Node.js 22.18以降で、そのディレクトリで次のコマンドを実行します。
 
 ```sh
 npm ci
@@ -137,10 +139,10 @@ npm run package
 
 各プロバイダーが自分の行にある設定を受け付け、ほかを断ることも検査します。`activationEvents` が `zed-extension/extension.toml` のすべての言語と下の読み替え対象のVS Codeの言語IDだけに一致することも確かめます。
 
-VS Codeで拡張を確かめるときは、専用のユーザーデータのディレクトリーと拡張のディレクトリーを指定してVS Codeを起動します。ふだんの設定と拡張とは分けておけます。
+VS Codeで拡張を確かめるときは、専用のユーザーデータのディレクトリと拡張のディレクトリを指定してVS Codeを起動します。ふだんの設定と拡張とは分けておけます。
 
 ```sh
-code --user-data-dir <ディレクトリー> --extensions-dir <ディレクトリー> --install-extension translation-lsp.vsix
+code --user-data-dir <ディレクトリ> --extensions-dir <ディレクトリ> --install-extension translation-lsp.vsix
 ```
 
 同じ2つのオプションとサンプルのフォルダーを付けてもう一度起動し、`settings.json` で `translationLsp.server.path` をビルドしたサーバーに、`translationLsp.provider.name` を `mock` にします。設定エディターには `mock` は出ません。
@@ -229,6 +231,15 @@ cargo run -p xtask --locked -- package-vscode --target aarch64-apple-darwin
 
 拡張は、開く前に取り消された要求には、何も見せずに `null` を返します。サーバーが要求を取り消したときと、接続が終わったとき（拡張がサーバーを止めたときや再起動したとき、接続が切れたとき）は、クイックピックを閉じて `null` を返します。モーダルのダイアログは拡張から閉じられないので、ユーザーが閉じるまで残ります。そのときの答えは何も起こさず、同意が選ばれていれば、何も行わなかったことを1度知らせます。
 
+サーバーも、`initialize` の結果の `capabilities.experimental.translationLsp.translateHover` を `true` として名乗ります。これを受け取ったクライアントは、次の2つの要求を使って、ほかの拡張機能がホバーに出す内容の翻訳をサーバーへ求められます。
+
+| 要求 | パラメーター | 結果 |
+| --- | --- | --- |
+| `translation-lsp/prepareHover` | `textDocument`（`uri` と `version`）と `position`。 | 版が一致し、その言語で `features.symbol_hover` が有効で、プロバイダーが自動翻訳を受け付けられ、`position` に認識したコメントがなければ `{"proceed": true}`。それ以外は `{"proceed": false}`。 |
+| `translation-lsp/translateHover` | `textDocument`（`uri` と `version`）、`position`、`contents`（空でないMarkdown文字列を16個まで、合計256 KiBまで）。 | 範囲なしのMarkdownを持つLSPの `Hover`。表示できるものがなければ `null`。 |
+
+VS Codeの拡張は、ホバーが始まってから150 ms待ち、`prepareHover` で確かめてから、最大2秒かけてほかの拡張機能のホバーを集め、`translateHover` を送ります。内容は1つずつ翻訳し、表示できるものがなければ `null` を返します。
+
 ## CIとリリース前の確認
 
 [CIワークフロー](../../../.github/workflows/ci.yml)には3つのジョブがあります。
@@ -251,11 +262,11 @@ cargo run -p xtask --locked -- package-vscode --target aarch64-apple-darwin
 
 途中で失敗したら、もう一度起動してください。`--skip-duplicate` により、`vsce` は、Marketplaceがその対象でそのバージョンを持っているパッケージを飛ばし、残りを公開します。
 
-1 OSでの成功だけを他OSの成功とは扱いません。リリース前には、3 OSのCI結果を確かめてください。さらに各OSのZedで、拡張を入れる、ネイティブの言語サーバーを見つける、接続する、コメントを翻訳する、文書の翻訳を開いて保存する、を確かめてください。
+1 OSでの成功だけを他OSの成功とは扱いません。リリース前には、3 OSのCI結果を確かめてください。さらに各OSのZedとVS Codeで、拡張を入れる、ネイティブの言語サーバーを見つけるか起動する、接続する、コメントを翻訳する、文書の翻訳を開いて保存する、を確かめてください。
 
 ### xtask
 
-開発専用の `xtask` クレートは、ネイティブ言語サーバーを梱包し、リリースの元になる情報を検査します。CIは次の2つのコマンドを実行します。
+開発専用の `xtask` クレートは、ネイティブ言語サーバーとVS Codeの拡張を梱包し、リリースの元になる情報を検査し、ネイティブサーバーを計測します。CIは次の2つのコマンドを実行します。
 
 ```sh
 cargo run -p xtask --locked -- check-source
@@ -273,7 +284,7 @@ cargo build -p translation-lsp --release --locked
 cargo run -p xtask --locked -- bench
 ```
 
-既定では、`CARGO_TARGET_DIR`または`target`の`release`にある`translation-lsp`（Windowsでは`translation-lsp.exe`）を計測します。2つのリリース版を比べるには、両方の実行ファイルのパスを指定します。対象トリプル名のディレクトリなど、別の場所にビルドした実行ファイルにも`--server`を使います。
+既定では、`CARGO_TARGET_DIR` または `target` の `release` にある `translation-lsp`（Windowsでは `translation-lsp.exe`）を計測します。2つのリリース版を比べるには、両方の実行ファイルのパスを指定します。対象トリプル名のディレクトリなど、別の場所にビルドした実行ファイルにも `--server` を使います。
 
 ```sh
 cargo run -p xtask --locked -- bench \
@@ -282,21 +293,23 @@ cargo run -p xtask --locked -- bench \
   --input typescript --runs 5
 ```
 
-既定では実行ファイルと入力の組み合わせごとに4回測ります。回数は`--runs`で変えられます。入力はTypeScript、JavaScript、C、Python、Rustのソースを生成します。入力を絞るには`--input`を使います。複数の入力を選ぶときは繰り返し指定します。計測前に実行ファイルごとに空の文書で1回動かし、計測では各回で先に動かす実行ファイルを入れ替えます。
+既定では実行ファイルと入力の組み合わせごとに4回測ります。回数は `--runs` で変えられます。入力はTypeScript、JavaScript、C、Python、Rustのソースを生成します。入力を絞るには `--input` を使います。複数の入力を選ぶときは繰り返し指定します。計測前に実行ファイルごとに空の文書で1回動かし、計測では各回で先に動かす実行ファイルを入れ替えます。
 
-時間の表には、起動から`initialize`の応答まで、`initialize`要求自体、文書を開いた直後、編集なし、1文字編集後、閉じた後の各CodeLens要求の中央値と範囲を表示します。各要求は書き込みが終わってから応答本文の最後のバイトを受け取るまでを測ります。JSONの読み取りとCodeLensの検査は計時後に行います。既定では、モックのプロバイダーと専用の一時ホームを使い、ディスクキャッシュを無効にします。
+時間の表には、起動から `initialize` の応答まで、`initialize` 要求自体、文書を開いた直後、編集なし、1文字編集後、閉じた後の各CodeLens要求の中央値と範囲を表示します。各要求は書き込みが終わってから応答本文の最後のバイトを受け取るまでを測ります。JSONの読み取りとCodeLensの検査は計時後に行います。既定では、モックのプロバイダーと専用の一時ホームを使い、ディスクキャッシュを無効にします。
 
-macOSとLinuxでは、`cargo run -p xtask --locked -- bench --disk-cache`で、空のディスクキャッシュを繰り返し検索する費用を測れます。入力はTypeScriptで、1回の計測につき1文字の編集を50回行います。各CodeLensの応答から次の編集や文書を閉じるまで150 ms以上待ちます。裏で動く検索が次の編集に間に合わないと、CPU時間に含まれる検索の回数は編集の回数より少なくなることがあります。編集後の応答時間は全50回を集計し、CPU時間は計測1回ごとのuserとsystemを表示します。macOSは`/usr/bin/time -p`でサーバーが終了するまでを測り、起動に使うシェルのCPU時間もわずかに含みます。Linuxは終了要求前に`/proc/<pid>/stat`を読み、`getconf CLK_TCK`で秒に換算します。
+macOSとLinuxでは、`cargo run -p xtask --locked -- bench --disk-cache` で、空のディスクキャッシュを繰り返し検索する費用を測れます。入力はTypeScriptで、1回の計測につき1文字の編集を50回行います。各CodeLensの応答から次の編集や文書を閉じるまで150 ms以上待ちます。裏で動く検索が次の編集に間に合わないと、CPU時間に含まれる検索の回数は編集の回数より少なくなることがあります。
 
-メモリの表には、起動からのピークをMiBで表示します。ピークは、閉じた文書へのCodeLensの応答を受け取った直後に取得します。`--settle SECONDS`を指定すると、その応答から指定秒数が経過した時点の現在値も表示します。macOSではメモリを解放してからphysical footprintが下がるまで数秒かかることがあります。macOSで現在値を比べるときは10秒ほど（`--settle 10`）待ちます。
+編集後の応答時間は全50回を集計し、CPU時間は計測1回ごとのuserとsystemを表示します。macOSは `/usr/bin/time -p` でサーバーが終了するまでを測り、起動に使うシェルのCPU時間もわずかに含みます。Linuxは終了要求前に `/proc/<pid>/stat` を読み、`getconf CLK_TCK` で秒に換算します。
 
-macOSでは`/usr/bin/footprint`でphysical footprintを取得します。Linuxでは`/proc/<pid>/status`でピークRSS（`VmHWM`）と現在のRSS（`VmRSS`）を取得します。RSSはphysical footprintとは異なる指標です。Windowsではメモリを取得できないと表示し、`--settle`を指定しても待ちません。値を取得できなかった回は理由を表示し、該当する集計から除きます。
+メモリの表には、起動からのピークをMiBで表示します。ピークは、閉じた文書へのCodeLensの応答を受け取った直後に取得します。`--settle SECONDS` を指定すると、その応答から指定秒数が経過した時点の現在値も表示します。macOSではメモリを解放してからphysical footprintが下がるまで数秒かかることがあります。macOSで現在値を比べるときは10秒ほど（`--settle 10`）待ちます。
+
+macOSでは `/usr/bin/footprint` でphysical footprintを取得します。Linuxでは `/proc/<pid>/status` でピークRSS（`VmHWM`）と現在のRSS（`VmRSS`）を取得します。RSSはphysical footprintとは異なる指標です。Windowsではメモリを取得できないと表示し、`--settle` を指定しても待ちません。値を取得できなかった回は理由を表示し、該当する集計から除きます。
 
 ### テストが触れるもの
 
 テストは実際のAPIを呼ばず、利用者の認証情報のディレクトリも読みません。HTTP/OIDCのテスト用環境は合成の認証情報を使うため、ChatGPTアカウントもAPIキーも不要です。
 
-- 言語サーバーをプロセスとして起動するテストは、モックのプロバイダー、プロバイダーなし、ループバック上の偽のサービスのいずれかで動きます。認証情報が必要な場合は合成の値を使います。サーバーにはテスト用のホームディレクトリを渡します。macOSとLinuxでは、[`disk_cache`](../configuration.md#ディスクキャッシュ)のフォルダーはその中にあります。
+- 言語サーバーをプロセスとして起動するテストは、モックのプロバイダー、プロバイダーなし、ループバック上の偽のサービスのいずれかで動きます。認証情報が必要な場合は合成の値を使います。サーバーにはテスト用のホームディレクトリを渡します。macOSとLinuxでは、[`disk_cache`](../configuration.md#ディスクキャッシュ) のフォルダーはその中にあります。
 - Windowsは `disk_cache` のフォルダーを環境変数ではなくOSから得ます。そこでは、これらのテストは実行する利用者のキャッシュのフォルダーを使うことになります。このため、`disk_cache` を有効にするテストと `Delete all cached translations` を確定するテストはmacOSとLinuxでだけ動きます。全削除を確定すると、`disk_cache` が無効でも保存済みの訳文が消えます。同意するサーバーの単体テストは、サーバーにテスト用のディレクトリを渡すか、何も渡しません。
 - 認証情報を読むプロバイダーのテストは、テスト用のディレクトリを使います。残した訳文のテストは、サーバーにテスト用のディレクトリを渡します。
 
@@ -330,7 +343,7 @@ PLaMo 3 Translateのチャットテンプレートは、`<|plamo:tag|>dataset<|p
 
 - 入力の合計容量で受付済みの原文を制限します。入力の個別上限は、大きな文書を許容しつつ、ホバーと選択範囲の入力を小さく保ちます。
 - 出力の上限は入力より小さくしています。訳文を受け取る間は、エスケープされたSSEイベントと、訳文の複数のスナップショットも保持するためです。
-- 件数とキャッシュ項目数の上限は、小さな文章が大量にある場合のスケジューラとキャッシュの走査も制限します。
+- 件数とキャッシュ項目数の上限は、小さな文章が大量にある場合のスケジューラーとキャッシュの走査も制限します。
 - 通信側の制限は、JSONのエスケープ・訳文の重複送信・SSEイベントの付加情報を考慮して `output_kib` に連動します。訳文のサイズとは別に通信処理量を制限し、最大量のメモリを先に確保することはありません。
 
 ## 依存関係

@@ -53,7 +53,7 @@ The extension ID, language server settings key, and native executable name are `
         },
         "provider": {
           "name": "chatgpt",
-          "model": "gpt-6.1-sol",
+          "model": "gpt-6-luna",
           "effort": "low"
         }
       }
@@ -423,7 +423,7 @@ A download that does not complete is discarded, and the next start tries again. 
 
 ### Bundled server in VS Code
 
-The Marketplace package of the VS Code extension holds the server for your system. When `translationLsp.server.path` is empty, the extension starts its bundled server and downloads nothing.
+The [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hwtnb.translation-lsp) package of the VS Code extension holds the server for your system. When `translationLsp.server.path` is empty, the extension starts its bundled server and downloads nothing.
 
 When `translationLsp.server.path` is set, the extension starts that executable in place of its bundled server. When the path names no server that can start, the extension reports the problem and starts none. VS Code reads this setting only from user settings, not from a workspace.
 
@@ -432,7 +432,7 @@ When `translationLsp.server.path` is set, the extension starts that executable i
 Set the server path when you want to use a server you built, when no prebuilt server is published for your system, or when Zed cannot reach GitHub. Get the server in one of two ways:
 
 - Build it as described under [Build the server from source](../README.md#build-the-server-from-source).
-- Download the archive for your system from the release of the extension's version and extract it. Keep the license files that the archive contains next to the executable.
+- Download the archive for your system from the [release](https://github.com/hwtnb/translation-lsp/releases) of the extension's version and extract it. Keep the license files that the archive contains next to the executable.
 
 To check a downloaded archive, compare its SHA-256 with its line in the release's `SHA256SUMS`: use `sha256sum` on Linux, `shasum -a 256` on macOS, or `Get-FileHash -Algorithm SHA256` in PowerShell.
 

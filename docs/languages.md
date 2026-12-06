@@ -134,7 +134,7 @@ In Zed, if your settings list the language servers of a language explicitly, add
 | CMake | `CMake` | [neocmake extension](https://github.com/k0tran/zed_neocmake) |
 | GLSL | `GLSL` | [GLSL extension](https://github.com/zed-industries/zed/tree/main/extensions/glsl) |
 | F# | `FSharp` | [F# extension](https://github.com/nathanjcollins/zed-fsharp) |
-| Lean | `Lean 4` | [Lean 4 extension](https://github.com/owlx56/zed-lean4) |
+| Lean | `Lean 4` | [Lean 4 extension](https://github.com/reuixiy7/zed-lean4) |
 | JSON | `JSON` | Built in |
 | JSONC | `JSONC` | Built in |
 | YAML | `YAML` | Built in |

@@ -59,7 +59,7 @@ VS Codeでは、`Provider: Name`（`translationLsp.provider.name`）で `Google 
 - `Replace Google Cloud API key` は、同じ端末を開き、保存済みのキーを別のキーに置き換えます。
 - `Remove Google Cloud API key` は、確認のあと、お使いのコンピューターからキーのファイルを削除します。進行中の翻訳は取り消し、表示済みの訳文は破棄します。キーそのものは、Google Cloudコンソールで削除するまで有効です。
 
-キーが保存されている間、メニューはMarkdownとPlain Textの文書に出ます。ほかの文書では、キーが拒否されたときなど、翻訳に失敗した範囲にだけ出ます。それ以外のときにキーを置き換えるか削除するには、MarkdownかPlain Textのファイルを開いてください。
+キーが保存されている間、メニューはMarkdownとプレーンテキストの文書に出ます。ほかの文書では、キーが拒否されたときなど、翻訳に失敗した範囲にだけ出ます。それ以外のときにキーを置き換えるか削除するには、Markdownかプレーンテキストのファイルを開いてください。
 
 端末の開き方は、Anthropic APIのキーと同じで、そのページの[端末のウィンドウが開かないとき](anthropic.md#端末のウィンドウが開かないとき)で説明します。`Save Google Cloud API key` と `Replace Google Cloud API key` のあとには通知が出ます。通知には、ウィンドウが開かないときに自分で実行するコマンドが入っています。言語サーバーのパスに `api-key https://translation.googleapis.com` を続けたものです。
 

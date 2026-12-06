@@ -2,7 +2,7 @@
 
 日本語: [README](https://github.com/hwtnb/translation-lsp/blob/main/README.ja.md) | [ドキュメント一覧](https://github.com/hwtnb/translation-lsp/tree/main/docs/ja)
 
-Translation LSP translates code comments and Markdown and shows the translation in Hover; the source stays unchanged. It reads comments in more than 40 languages and file formats, including Rust, TypeScript, Python, Go, and shell scripts.
+Translation LSP translates code comments and Markdown and shows the translation in Hover; the source stays unchanged. It reads comments in more than 50 languages and file formats, including Rust, TypeScript, Python, Go, and shell scripts. The full list is under [Languages](https://github.com/hwtnb/translation-lsp/blob/main/docs/languages.md).
 
 It translates with ChatGPT using your plan, the Anthropic API, the OpenAI API, or an OpenAI-compatible service such as Ollama. The DeepL API, Google Cloud Translation, and PLaMo 3 Translate also work. Until you select a provider, the extension sends no text to an external service.
 
@@ -32,11 +32,12 @@ Each provider's page describes its settings, creating the key, and cost:
 - **Symbol Hover:** Hover over a name, such as that of a function, to read a translation of what other extensions show there, such as its description.
 - **Markdown selection:** Select Markdown prose and keep the selection; the translation starts in the background. Hover over the selection to read it.
 - **`Translate selection to …`:** This Code Action translates the selection at once.
-- **CodeLens:** The first line of a translation shows above the comment. Click it to read the translation, with buttons to copy, retry, and delete it. It shows about the first 100,000 characters; `Copy` holds all of it.
+- **CodeLens:** Comments show `Translate | Settings`, and the first line of a translation shows above the comment. Click it to read the translation, with buttons to copy, retry, and delete it. It shows about the first 100,000 characters; `Copy` holds all of it. `Settings` turns automatic translation on or off and deletes cached translations.
 - **Word lookup:** Select a word to ask the model for its meanings and an example. The DeepL API, Google Cloud Translation, and PLaMo Translate translate the word instead.
 - **`… and open in tab`:** In Markdown and Plain Text, this Code Action opens the translation of the selection, or of the whole document, in a separate document.
+- **Cancel and delete:** Place the cursor in a range and choose `Cancel translation of lines …` from Code Actions, or choose `Cancel all translations`. Use `Delete` above the opened text, `Settings` on a comment's CodeLens, or Code Actions in Markdown and Plain Text to delete cached translations.
 
-`Translation LSP: Restart Language Server` in the Command Palette restarts the server. How each operation works is described under [Usage](https://github.com/hwtnb/translation-lsp/blob/main/docs/usage.md), and every setting under [VS Code](https://github.com/hwtnb/translation-lsp/blob/main/docs/configuration.md#vs-code).
+`Translation LSP: Restart Language Server` in the Command Palette restarts the server. How each operation works is described under [Usage](https://github.com/hwtnb/translation-lsp/blob/main/docs/usage.md), and every setting under [Configuration](https://github.com/hwtnb/translation-lsp/blob/main/docs/configuration.md) ([VS Code](https://github.com/hwtnb/translation-lsp/blob/main/docs/configuration.md#vs-code)).
 
 ## Before you send text
 
@@ -45,6 +46,7 @@ Each provider's page describes its settings, creating the key, and cost:
 - If a comment contains a credential, the credential is sent with it.
 - Selecting Markdown prose just to copy it can also send it for translation, unless you turn off `Features: Automatic Selection`.
 - Looking up a word also sends the line it is on.
+- With [`disk_cache`](https://github.com/hwtnb/translation-lsp/blob/main/docs/configuration.md#disk-cache) enabled, completed translations are written to files on this computer, without encryption. The text that was sent is not written; a dictionary entry holds its word and example sentence, and a translation holds what was left untranslated, such as code and identifiers.
 
 What each request contains is described under [What is sent](https://github.com/hwtnb/translation-lsp/blob/main/docs/usage.md#what-is-sent).
 
@@ -66,4 +68,10 @@ To start a server that you built, set `Server: Path` to its absolute path. The e
 
 ## Documentation
 
-The [Translation LSP repository](https://github.com/hwtnb/translation-lsp) holds the documentation, which also covers the extension for Zed, and the source code. The extension and the server are under the MIT License; `THIRD_PARTY_LICENSES.txt` and `server/THIRD_PARTY_LICENSES.txt` in the extension list the licenses of the code they include.
+- [Configuration](https://github.com/hwtnb/translation-lsp/blob/main/docs/configuration.md): every setting, settings errors, the server path, and the disk cache.
+- [Usage](https://github.com/hwtnb/translation-lsp/blob/main/docs/usage.md): each way of translating, canceling and deleting translations, and what is sent.
+- [Behavior](https://github.com/hwtnb/translation-lsp/blob/main/docs/behavior.md): concurrency, deadlines, automatic pauses, and caching.
+- [Languages](https://github.com/hwtnb/translation-lsp/blob/main/docs/languages.md): supported languages, comments that are not translated, and [VS Code language IDs](https://github.com/hwtnb/translation-lsp/blob/main/docs/languages.md#language-support-in-vs-code).
+- [GitHub Releases](https://github.com/hwtnb/translation-lsp/releases): release archives and packages.
+
+The [Translation LSP repository](https://github.com/hwtnb/translation-lsp) holds the full documentation, which also covers the extension for Zed, and the source code. The extension and the server are under the MIT License; `THIRD_PARTY_LICENSES.txt` and `server/THIRD_PARTY_LICENSES.txt` in the extension list the licenses of the code they include.

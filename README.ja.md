@@ -2,13 +2,15 @@
 
 [English](README.md)
 
-Translation LSPは、ZedとVS CodeでコードのコメントとMarkdownの文章を翻訳し、ホバー表示（テキスト上で開く情報表示）に訳文を出します。原文は変わりません。Rust、TypeScript、Python、Go、シェルスクリプトなど、40を超える言語と形式のコメントを読めます。言語の一覧は[対応言語](docs/ja/languages.md)にあります。
+Translation LSPは、ZedとVS CodeでコードのコメントとMarkdownの文章を翻訳し、ホバー表示（テキスト上で開く情報表示）に訳文を出します。原文は変わりません。Rust、TypeScript、Python、Go、シェルスクリプトなど、50を超える言語と形式のコメントを読めます。言語の一覧は[対応言語](docs/ja/languages.md)にあります。
 
 翻訳には、ChatGPT（本人のプラン）、Anthropic API、OpenAI API、OllamaなどのOpenAI互換のサービスを使えます。翻訳サービスのDeepL APIとGoogle Cloud Translationも使えます。翻訳用のモデルPLaMo 3 Translateも、自分で動かせば使えます。プロバイダーを選ぶまでは、文章を外部へ送りません。
 
 - **ホバー:** コメントにマウスポインターを重ねると、訳文を読めます。
 
-  ![Zedのホバー表示に出た、ドキュメンテーションコメントの訳文。コード例を含むMarkdownとして表示されている](docs/images/hover.png)
+  ![Zedのホバー表示に出た、ドキュメントコメントの訳文。コード例を含むMarkdownとして表示されている](docs/images/hover.png)
+
+- **シンボルのホバー（VS Code）:** 関数や型などの名前にホバーすると、ほかの拡張機能がホバーに出す説明などの訳文を読めます。
 
 - **Markdownの選択:** Markdownの文章を選択するとバックグラウンドで翻訳し、その範囲のホバーで訳文を読めます。
 
@@ -46,7 +48,7 @@ Zedの設定で言語の言語サーバーを列挙している場合は、そ�
 
 ### VS Code
 
-VS Code 1.123以降では、Visual Studio MarketplaceからTranslation LSPの拡張を入れます。拡張は利用者のシステム用のサーバーを含んでいて、何もダウンロードしません。
+VS Code 1.123以降では、[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hwtnb.translation-lsp)からTranslation LSPの拡張を入れます。拡張は利用者のシステム用のサーバーを含んでいて、何もダウンロードしません。
 
 1. VS Codeの拡張機能ビューで `Translation LSP` を検索し、発行者が `hwtnb` の拡張を入れます。
 2. 設定エディターで `Translation LSP` を検索し、`Provider: Name` でプロバイダーを選びます。続けて、[プロバイダーの設定](#プロバイダーの設定)のとおりに接続します。
@@ -86,7 +88,7 @@ cargo build -p translation-lsp --release --locked
 
 1. 設定でプロバイダーを選び、必要に応じて `target_language`（VS Codeでは `translationLsp.targetLanguage`）を設定します。
 2. 新しい設定を反映するため、言語サーバーを再起動します。
-3. 対応する文書でコードアクションを開き、下の表の項目を選びます。キーを保存すると端末のウィンドウが開くので、キーを貼り付けてEnterを押してください。
+3. 対応する文書でコードアクションを開き、下の表の項目を選びます。キーを保存すると端末のウィンドウが開くので、キーを貼り付けてEnterを押してください。リモートウィンドウなどで端末が開かないときは、通知に出るコマンドを実行します。[端末のウィンドウが開かないとき](docs/ja/providers/anthropic.md#端末のウィンドウが開かないとき)を参照してください。
 
 エディターごとの操作は次のとおりです。
 
@@ -114,7 +116,7 @@ cargo build -p translation-lsp --release --locked
 
 | プロバイダー | `name` | 接続のしかた | 詳しい説明 |
 | --- | --- | --- | --- |
-| ChatGPT | `chatgpt` | `ChatGPT account…` から `Continue with ChatGPT / Choose account` を実行し、ブラウザで認証とプラン利用の許可を完了します。 | [ChatGPT](docs/ja/providers/chatgpt.md) |
+| ChatGPT | `chatgpt` | `ChatGPT account…` から `Continue with ChatGPT / Choose account` を実行し、ブラウザーで認証とプラン利用の許可を完了します。 | [ChatGPT](docs/ja/providers/chatgpt.md) |
 | Anthropic API | `anthropic_api` | `Anthropic API key…` から `Save Anthropic API key` を実行します。 | [Anthropic API](docs/ja/providers/anthropic.md) |
 | OpenAI API | `openai_api` | `OpenAI API key…` から `Save OpenAI API key` を実行します。 | [OpenAI API](docs/ja/providers/openai-api.md) |
 | OpenAI互換API | `openai_compatible` | キーが要るサービスでは、`OpenAI-compatible API key…` から `Save OpenAI-compatible API key` を実行します。 | [OpenAI互換API](docs/ja/providers/openai-compatible.md) |
@@ -152,6 +154,7 @@ Zedでは、`initialization_options` の中で `provider` と並べて書きま�
 | 操作 | 方法 |
 | --- | --- |
 | コメントのホバー | 対応するコードのコメントにマウスポインターを重ねるか、カーソルを置いてホバーを開きます（Zedは `editor: hover`、VS Codeは `Show or Focus Hover`）。 |
+| シンボルのホバー（VS Code） | 関数や型などの名前にホバーすると、ほかの拡張機能がホバーに出す説明などの訳文を読めます。 |
 | Markdownの選択 | 自動選択が有効な場合、Markdownの文章を選択して安定させるとバックグラウンドで翻訳します。その範囲でホバーを開いて訳文を読みます。 |
 | `Translate selection to …` | このコードアクションは、選択範囲をすぐに翻訳します。バックグラウンド翻訳が失敗したあとにも使えます。終わったら、選択範囲でホバーを開いて訳文を読みます。 |
 | 単語の意味を調べる | 1行で3語以下の語句か識別子1つを選択します。ホバーには、モデルが書いた単語の説明が出ます。DeepL API、Google Cloud Translation、PLaMo Translateでは、意味を調べずに翻訳します。 |
@@ -160,24 +163,28 @@ Zedでは、`initialization_options` の中で `provider` と並べて書きま�
 | 取り消し | 範囲にカーソルを置いてコードアクションの `Cancel translation of lines …` を選ぶか、`Cancel all translations` を選びます。 |
 | 削除 | 訳文の削除ボタン（Zedはカードの `Delete translation`、VS Codeは開いた訳文の上の「削除」）、コメントのCodeLensの `Settings` メニュー、Markdownとプレーンテキストのコードアクションを使います。 |
 
-同じプロバイダーと設定で翻訳済みの文章は、別の場所や別の文書にあっても、送り直さずに訳文を表示します。[`disk_cache`](docs/ja/configuration.md#ディスクキャッシュ)を有効にすると、その訳文は再起動のあとも残ります。
+同じプロバイダーと設定で翻訳済みの文章は、別の場所や別の文書にあっても、送り直さずに訳文を表示します。[`disk_cache`](docs/ja/configuration.md#ディスクキャッシュ) を有効にすると、その訳文は再起動のあとも残ります。
 
 これらの操作の規則は[使い方](docs/ja/usage.md)で、キャッシュは[キャッシュ](docs/ja/behavior.md#キャッシュ)で説明します。
 
 ## 送信する前に
 
 - コメントの上を通りすぎるだけでも、エディターがホバー要求を送って受け付けられた場合は、翻訳の利用量を消費します。
-- VS Codeでホバーを出すと、ほかの拡張機能がホバーに出す文も、プロバイダーに送られることがあります。
+- VS Codeでホバーを出すと、ほかの拡張機能がホバーに出す文も、プロバイダーに送られることがあります。[シンボルのホバー](docs/ja/usage.md#シンボルのホバー)を参照してください。
 - コメントに認証情報が書かれていれば、それも一緒に送信されます。
 - 自動選択（`features.automatic_selection` / `translationLsp.features.automaticSelection`）が有効な場合、Markdownの文章は、コピーのために選択しただけでも送信されることがあります。
 - 単語の意味を調べると、その語のある行も送信します。
-- [`disk_cache`](docs/ja/configuration.md#ディスクキャッシュ)を有効にすると、完了した訳文をこのコンピューターのファイルに書きます。ファイルは暗号化しません。送った文章そのものは書きません。ただし、単語の説明には調べた語と用例が、訳文にはコードや識別子など翻訳しなかった部分が残ります。
+- [`disk_cache`](docs/ja/configuration.md#ディスクキャッシュ) を有効にすると、完了した訳文をこのコンピューターのファイルに書きます。ファイルは暗号化しません。送った文章そのものは書きません。ただし、単語の説明には調べた語と用例が、訳文にはコードや識別子など翻訳しなかった部分が残ります。
 
 1回の要求に含める内容は[送信する内容](docs/ja/usage.md#送信する内容)で説明します。費用は各プロバイダーのページで説明します。
 
 ## ドキュメント
 
-- [設定](docs/ja/configuration.md): ZedとVS Codeでの設定の書き方、すべての設定、サーバーのパス、ディスクキャッシュ。
+- [設定](docs/ja/configuration.md): ZedとVS Codeでの設定の書き方、すべての設定、設定エラー、サーバーのパス、ディスクキャッシュ。
+- [使い方](docs/ja/usage.md): 翻訳のしかたごとの使い方、取り消しと訳文の削除、送信する内容。
+- [動作](docs/ja/behavior.md): 翻訳の処理が始まる、待つ、止まる条件、自動翻訳の停止、訳文のキャッシュ。
+- [対応言語](docs/ja/languages.md): 対応する言語、コメントが翻訳されないときの対処、エディターごとの言語の設定。
+- [開発](docs/ja/development/README.md): 検証、モックのプロバイダーとサンプル、CI、依存関係の方針。
 - [ChatGPT](docs/ja/providers/chatgpt.md): 設定と、アカウントへの接続。
 - [Anthropic API](docs/ja/providers/anthropic.md): 設定とAPIキー。
 - [OpenAI API](docs/ja/providers/openai-api.md): 設定とAPIキー。
@@ -185,10 +192,6 @@ Zedでは、`initialization_options` の中で `provider` と並べて書きま�
 - [DeepL API](docs/ja/providers/deepl.md): 設定、文章の送り方、APIキー。
 - [Google Cloud Translation](docs/ja/providers/google-translate.md): 設定とAPIキー。
 - [PLaMo Translate](docs/ja/providers/plamo-translate.md): Ollamaでモデルを動かす手順、設定、送る内容。
-- [使い方](docs/ja/usage.md): 翻訳のしかたごとの使い方、取り消しと訳文の削除、送信する内容。
-- [動作](docs/ja/behavior.md): 翻訳の処理が始まる、待つ、止まる条件と、訳文のキャッシュ。
-- [対応言語](docs/ja/languages.md): 対応する言語、コメントが翻訳されないとき、エディターごとの言語の設定。
-- [開発](docs/ja/development/README.md): 検証、モックのプロバイダーとサンプル、CI、依存関係の方針。
 
 ## ライセンス
 

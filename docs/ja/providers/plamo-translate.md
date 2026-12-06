@@ -109,7 +109,7 @@ Ollamaでは、エラーは `PLaMo Translate HTTP 400: request (… tokens) exce
 
 もっと長い文章を訳すには、道具のコンテキストの長さを上げるか、[`document_split`](../configuration.md#文書を分けて送る) を有効にして、各部分が収まるまで `chunk_kib` を下げます。各部分とその訳文が1つの要求になり、収まらない部分があると、ほかの部分の失敗と同じく、翻訳全体が失敗します。
 
-Ollamaは、コンテキストの長さを、`ollama serve` の環境変数 `OLLAMA_CONTEXT_LENGTH` か、Ollamaのアプリの設定から取ります。長くするほど、メモリーを多く使います。Ollamaの資料の[Context length](https://docs.ollama.com/context-length)を参照してください。
+Ollamaは、コンテキストの長さを、`ollama serve` の環境変数 `OLLAMA_CONTEXT_LENGTH` か、Ollamaのアプリの設定から取ります。長くするほど、メモリを多く使います。Ollamaの資料の[Context length](https://docs.ollama.com/context-length)を参照してください。
 
 ## エラーと停止
 

@@ -53,7 +53,7 @@
         },
         "provider": {
           "name": "chatgpt",
-          "model": "gpt-6.1-sol",
+          "model": "gpt-6-luna",
           "effort": "low"
         }
       }
@@ -186,7 +186,7 @@ DeepL API、Google Cloud Translation、PLaMo Translateは指示文を受け付�
 | Docker Compose | `dockercompose` |
 | Make | `makefile` |
 | Markdown | `markdown` |
-| Plain Text | `plaintext` |
+| プレーンテキスト | `plaintext` |
 
 `javascriptreact` など、これ以外のキーは設定エラーです。`languages.rust.document_action` のように、機能をその言語IDにない言語へ書いた場合も設定エラーです。
 
@@ -245,7 +245,7 @@ VS Codeでは、`javascript`、`kotlin`、`proto`、`hcl` の設定は、VS Code
 
 ## ディスクキャッシュ
 
-`disk_cache` は、完了した訳文をメモリーに加えてディスクにも置き、言語サーバーを起動し直したあとも使えるようにします。`disk_cache` も、その中の各設定も省略できます。
+`disk_cache` は、完了した訳文をメモリに加えてディスクにも置き、言語サーバーを起動し直したあとも使えるようにします。`disk_cache` も、その中の各設定も省略できます。
 
 ```json
 "disk_cache": {
@@ -256,7 +256,7 @@ VS Codeでは、`javascript`、`kotlin`、`proto`、`hcl` の設定は、VS Code
 
 | Zed（`initialization_options`） | VS Code | 既定値 | 指定できる値 | 動作 |
 | --- | --- | --- | --- | --- |
-| `disk_cache.enabled` | `translationLsp.diskCache.enabled` | `false` | `true`、`false` | `true` にすると、完了した訳文をディスクにも書き、そこにある訳文は、起動し直したあとも含め、文章を送り直さずに表示します。`false` では訳文をメモリーにだけ置き、`days` は何もしません。値の検査はします。 |
+| `disk_cache.enabled` | `translationLsp.diskCache.enabled` | `false` | `true`、`false` | `true` にすると、完了した訳文をディスクにも書き、そこにある訳文は、起動し直したあとも含め、文章を送り直さずに表示します。`false` では訳文をメモリにだけ置き、`days` は何もしません。値の検査はします。 |
 | `disk_cache.days` | `translationLsp.diskCache.days` | `30` | 整数 `1`〜`365`、両端を含む | ディスクの訳文のうち、この日数のあいだ使われなかったものを消します。 |
 
 `disk_cache` の中のほかの設定や、ほかの値は、設定エラーになります。
@@ -276,9 +276,9 @@ CodeLensがコメントの訳文を探してファイルが見つからなかっ
 - 送った文章と、その前後の行は書きません。単語の説明には、その単語と例文が入ります。訳文には、コードや識別子など、訳さずに残したものが入ります。
 - ファイルは暗号化しません。macOSとLinuxでは、フォルダーと各ファイルを所有者だけが読み書きできるようにします。
 - 失敗、未完了、取り消し、期限切れの結果は書きません。
-- フォルダーを使えないときは訳文をメモリーにだけ置き、失敗の種類ごとに1行をログに書きます。文章や訳文は書きません。
+- フォルダーを使えないときは訳文をメモリにだけ置き、失敗の種類ごとに1行をログに書きます。文章や訳文は書きません。
 
-サーバーは、起動したあとと、その後6時間ごとに、翻訳の処理とは別にフォルダーを掃除します。`days` を超えて使われていない訳文を消し、残りが64 MiBを超える間は、使われていない期間の長いものから消します。64 MiBの上限は変えられません。依頼が訳文をメモリーかディスクで見つけると、その訳文を使ったことになります。フォルダーの中のほかの名前のファイルはそのままにします。
+サーバーは、起動したあとと、その後6時間ごとに、翻訳の処理とは別にフォルダーを掃除します。`days` を超えて使われていない訳文を消し、残りが64 MiBを超える間は、使われていない期間の長いものから消します。64 MiBの上限は変えられません。依頼が訳文をメモリかディスクで見つけると、その訳文を使ったことになります。フォルダーの中のほかの名前のファイルはそのままにします。
 
 `disk_cache` をオフにしても、ファイルは残ります。オフのまま再起動した直後でも、コードのコメントの `Settings` から `Delete all cached translations` を選べます。確認画面で `Delete` を選ぶと、ほかのプロバイダーやモデルの分も含め、保存した訳文をすべて削除します。フォルダーを手動で削除することもできます。
 
@@ -335,7 +335,7 @@ CodeLensがコメントの訳文を探してファイルが見つからなかっ
 
 処理の件数は `documents <= concurrent <= admitted` と `automatic < admitted` を満たす必要があります。明示依頼の受付余地を残す制約であり、実行枠を常に空けておくものではありません。同時実行数を増やすと翻訳プロバイダーへの同時要求も増えます。
 
-1件の最大結果を格納できるよう、キャッシュの実効容量は `cache.capacity_kib` と `output_kib` の大きい方になります。[キャッシュ](behavior.md#キャッシュ)で説明する、送った内容で引く訳文のメモリーにも、これとは別に同じ2つの上限を当てはめます。シンボルのホバーの訳文には、さらに別に当てはめます。
+1件の最大結果を格納できるよう、キャッシュの実効容量は `cache.capacity_kib` と `output_kib` の大きい方になります。[キャッシュ](behavior.md#キャッシュ)で説明する、送った内容で引く訳文のメモリにも、これとは別に同じ2つの上限を当てはめます。シンボルのホバーの訳文には、さらに別に当てはめます。
 
 メタデータ、原文、処理中の入力、一時ファイルはこの文章容量に含めません。既定値は連続して読む用途の出発点であり、翻訳プロバイダーや機器の測定上限ではありません。省略した入れ子の項目は既定値を使い、変更後は言語サーバーを再起動してください。
 
@@ -364,7 +364,7 @@ CodeLensがコメントの訳文を探してファイルが見つからなかっ
 - `max(input_kib.hover, input_kib.document) × work.admitted` は `262144` KiB（256 MiB）以下にします。例えば文書入力16 MiB・受付64件は拒否され、この入力上限では受付16件までです。
 - `output_kib × work.concurrent` は `65536` KiB（64 MiB）以下にします。出力16 MiBなら同時実行は4件までです。
 
-これらはサーバー側の資源保護の基準であり、機器の実測限界や翻訳プロバイダーが処理できる量を表すものではありません。開いている原文、パーサー、メモリ管理、通信バッファ、一時ファイルなどの費用もあるため、**プロセス全体のメモリ保証値ではありません**。
+これらはサーバー側の資源保護の基準であり、機器の実測限界や翻訳プロバイダーが処理できる量を表すものではありません。開いている原文、パーサー、メモリ管理、通信バッファー、一時ファイルなどの費用もあるため、**プロセス全体のメモリ保証値ではありません**。
 
 これを超える上限にはサーバーの変更が必要で、エディターの設定では引き上げられません。基準を決めた理由は[サイズの上限の基準](development/README.md#サイズの上限の基準)で説明します。
 
@@ -383,7 +383,7 @@ CodeLensがコメントの訳文を探してファイルが見つからなかっ
 
 1. 設定を開きます（Zedはコマンドパレットで `zed: open settings file` を実行、VS Codeは設定エディターで `Translation LSP` を検索）。
 2. `provider.model`（VS Codeでは `translationLsp.provider.model`）を、使いたいモデルの識別名に変更します。
-3. 必要に応じて、プロバイダーのほかの項目を [ChatGPT](providers/chatgpt.md#設定項目)、[Anthropic API](providers/anthropic.md#設定項目)、[OpenAI API](providers/openai-api.md#設定項目)、[OpenAI互換API](providers/openai-compatible.md#設定項目)、[PLaMo Translate](providers/plamo-translate.md#設定項目) のページに従って指定します。DeepL APIとGoogle Cloud Translationには、選べるモデルはありません。
+3. 必要に応じて、プロバイダーのほかの項目を[ChatGPT](providers/chatgpt.md#設定項目)、[Anthropic API](providers/anthropic.md#設定項目)、[OpenAI API](providers/openai-api.md#設定項目)、[OpenAI互換API](providers/openai-compatible.md#設定項目)、[PLaMo Translate](providers/plamo-translate.md#設定項目)のページに従って指定します。DeepL APIとGoogle Cloud Translationには、選べるモデルはありません。
 4. 設定を保存し、言語サーバーを再起動します。
 
 拡張は設定したモデルの識別名をそのまま翻訳APIへ送り、別のモデルへ自動で切り替えません。そのモデル・推論強度・速度をアカウントで使えるかどうかは、APIが判断します。
@@ -398,7 +398,7 @@ CodeLensがコメントの訳文を探してファイルが見つからなかっ
 
 `provider.document` で別のプロバイダーを選ぶことはできません。`provider.document` を設定すると、[受付と実行枠](behavior.md#受付と実行枠)のとおり、タブ翻訳と範囲翻訳を別の処理として扱います。
 
-`provider.document` の中に書ける値と設定例は、各プロバイダーのページにあります。[ChatGPT](providers/chatgpt.md#タブ翻訳だけ別のモデルを使う)、[Anthropic API](providers/anthropic.md#タブ翻訳だけ別のモデルを使う)、[OpenAI API](providers/openai-api.md#タブ翻訳だけ別のモデルを使う)、[OpenAI互換API](providers/openai-compatible.md#タブ翻訳だけ別のモデルを使う) を参照してください。
+`provider.document` の中に書ける値と設定例は、各プロバイダーのページにあります。[ChatGPT](providers/chatgpt.md#タブ翻訳だけ別のモデルを使う)、[Anthropic API](providers/anthropic.md#タブ翻訳だけ別のモデルを使う)、[OpenAI API](providers/openai-api.md#タブ翻訳だけ別のモデルを使う)、[OpenAI互換API](providers/openai-compatible.md#タブ翻訳だけ別のモデルを使う)を参照してください。
 
 ## サーバーのパス
 
@@ -423,7 +423,7 @@ Zedは、次の順で最初に見つかったサーバーを起動します。
 
 ### VS Codeの同梱サーバー
 
-Visual Studio MarketplaceのVS Code拡張パッケージには、利用者のシステム用のサーバーが入っています。`translationLsp.server.path` が空のままなら、拡張は同梱のサーバーを起動し、何もダウンロードしません。
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hwtnb.translation-lsp)のVS Code拡張パッケージには、利用者のシステム用のサーバーが入っています。`translationLsp.server.path` が空のままなら、拡張は同梱のサーバーを起動し、何もダウンロードしません。
 
 `translationLsp.server.path` を書くと、拡張は同梱のサーバーの代わりにその実行ファイルを起動します。書いた場所からサーバーを起動できないときは、そのことを知らせ、どのサーバーも起動しません。VS Codeはこの値をユーザー設定からだけ読み、ワークスペースの設定からは読みません。
 
@@ -432,7 +432,7 @@ Visual Studio MarketplaceのVS Code拡張パッケージには、利用者のシ
 自分でビルドしたサーバーを使う場合、お使いの環境向けのサーバーが配布されていない場合、またはZedからGitHubに接続できない場合は、サーバーのパスを指定します。サーバーは次のどちらかで用意します。
 
 - [サーバーをソースからビルドする](../../README.ja.md#サーバーをソースからビルドする)の手順でビルドする。
-- 拡張と同じバージョンのリリースから、お使いの環境向けのアーカイブを取得して展開する。アーカイブに入っているライセンスファイルは、実行ファイルと同じ場所に残してください。
+- 拡張と同じバージョンの[リリース](https://github.com/hwtnb/translation-lsp/releases)から、お使いの環境向けのアーカイブを取得して展開する。アーカイブに入っているライセンスファイルは、実行ファイルと同じ場所に残してください。
 
 取得したアーカイブを確かめるには、そのSHA-256を、リリースの `SHA256SUMS` にある同じアーカイブの行と比べます。Linuxでは `sha256sum`、macOSでは `shasum -a 256`、PowerShellでは `Get-FileHash -Algorithm SHA256` を使います。
 

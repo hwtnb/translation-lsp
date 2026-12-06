@@ -19,9 +19,11 @@ cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
+Release builds strip symbols and use thin LTO (`Cargo.toml`).
+
 ## Mock provider
 
-With `"provider": { "name": "mock" }` in the settings, the server uses the mock provider. It sends no text to an external service and returns fixed Japanese translations of the bundled samples, so the Zed flow can be checked without an account or an API key.
+With `"provider": { "name": "mock" }` in the settings, the server uses the mock provider. It sends no text to an external service and returns fixed Japanese translations of the bundled samples, so the Zed and VS Code flows can be checked without an account or an API key.
 
 The mock provider supports only the comment samples and the samples marked Mock below, their newline variations, and the term `retry_count`. It returns an error for other text or target languages other than Japanese. The Hover header identifies its translations as `Mock translation (fixed sample)`.
 
@@ -102,7 +104,7 @@ The mock provider translates it only when it is sent in parts. Sent as one, with
 
 ### Repeated translations
 
-[samples/repeated.rs](../../samples/repeated.rs) holds the comment of `comment.rs` twice, and a documentation comment twice for a real provider. Hover over one, then the other: the second is shown without a request, as described under [Cache](../behavior.md#cache). With [`disk_cache`](../configuration.md#disk-cache) enabled, it is also shown without a request after Zed restarts.
+[samples/repeated.rs](../../samples/repeated.rs) holds the comment of `comment.rs` twice, and a documentation comment twice for a real provider. Hover over one, then the other: the second is shown without a request, as described under [Cache](../behavior.md#cache). With [`disk_cache`](../configuration.md#disk-cache) enabled, it is also shown without a request after the language server restarts.
 
 With the mock provider and `disk_cache` enabled, the files in its folder show how many parts a tab sent anew; count them before and after. For example:
 
@@ -229,6 +231,15 @@ The server reads only the `id` of an answer, so other fields, such as the `title
 
 The extension answers `null` without showing anything when the request was canceled before it opened. It closes a Quick Pick and answers `null` when the server withdraws the request or the connection ends, whether the extension stops or restarts the server or the connection breaks. VS Code cannot close a modal dialog from an extension, so a dialog stays until the user closes it. Its answer then does nothing; if it agrees, the extension says once that nothing was done.
 
+The server also advertises `capabilities.experimental.translationLsp.translateHover` as `true` in its `initialize` result. When a client sees it, the client can ask the server to translate what other extensions show in Hover using two requests:
+
+| Request | Parameters | Result |
+| --- | --- | --- |
+| `translation-lsp/prepareHover` | `textDocument` (with `uri` and `version`) and `position`. | `{"proceed": true}` if the version matches, `features.symbol_hover` is on for the language, the provider is ready for automatic work, and no recognized comment is at `position`; otherwise `{"proceed": false}`. |
+| `translation-lsp/translateHover` | `textDocument` (with `uri` and `version`), `position`, and `contents` (up to 16 non-empty Markdown strings, at most 256 KiB in total). | An LSP `Hover` with Markdown and no range, or `null` when nothing can be shown. |
+
+The VS Code extension waits 150 ms after a Hover starts, checks `prepareHover`, collects what other extensions show for up to 2 seconds, and sends `translateHover`. Each content is translated alone; a Hover with nothing to show returns `null`.
+
 ## CI and release checks
 
 The [CI workflow](../../.github/workflows/ci.yml) has three jobs:
@@ -251,11 +262,11 @@ The publish workflow uses no secret: the Marketplace accepts it through Trusted 
 
 If a run fails partway, start it again. `--skip-duplicate` makes `vsce` skip each package whose version the Marketplace already has for its target, and publish the others.
 
-Local success on one OS does not establish success on the others. Before releasing, check the CI results for all three OSes and test the Zed flow on each: install the extension, locate the native server, connect, translate a comment, and open and save a document translation.
+Local success on one OS does not establish success on the others. Before releasing, check the CI results for all three OSes and test both Zed and VS Code on each: install the extension, locate or start the native server, connect, translate a comment, and open and save a document translation.
 
 ### xtask
 
-The development-only `xtask` crate packages the native server and checks what a release is made from. CI runs these two commands:
+The development-only `xtask` crate packages the native server and the VS Code extension, checks what a release is made from, and benchmarks the native server. CI runs these two commands:
 
 ```sh
 cargo run -p xtask --locked -- check-source
@@ -286,7 +297,9 @@ The default is four trials per executable and input. Use `--runs` to change the 
 
 The timing table shows the median and range for startup through `initialize`, the `initialize` request itself, and CodeLens requests after opening a document, without an edit, after a one-character edit, and after closing the document. Each request is timed from the end of its write to the last byte of its response body. JSON decoding and CodeLens checks run after timing. The default uses the mock provider with a temporary home and disabled disk cache.
 
-On macOS and Linux, use `cargo run -p xtask --locked -- bench --disk-cache` to measure repeated misses in an empty temporary disk cache. This selects the TypeScript input and makes 50 one-character edits per trial. It waits at least 150 ms after each CodeLens response before the next edit or before closing the document. If background searches overlap edits, the CPU readings can cover fewer searches than edits. The edited CodeLens column includes all 50 responses from each trial. The CPU table shows user and system time per trial. macOS uses `/usr/bin/time -p` through server exit and includes the small cost of the shell that starts the server. Linux reads `/proc/<pid>/stat` before shutdown and uses `getconf CLK_TCK` to convert ticks to seconds.
+On macOS and Linux, use `cargo run -p xtask --locked -- bench --disk-cache` to measure repeated misses in an empty temporary disk cache. This selects the TypeScript input and makes 50 one-character edits per trial. It waits at least 150 ms after each CodeLens response before the next edit or before closing the document. If background searches overlap edits, the CPU readings can cover fewer searches than edits.
+
+The edited CodeLens column includes all 50 responses from each trial. The CPU table shows user and system time per trial. macOS uses `/usr/bin/time -p` through server exit and includes the small cost of the shell that starts the server. Linux reads `/proc/<pid>/stat` before shutdown and uses `getconf CLK_TCK` to convert ticks to seconds.
 
 The memory table shows the peak since launch, in MiB, sampled immediately after the CodeLens response for the closed document. Use `--settle SECONDS` to add a current memory reading at the specified delay after that response. On macOS, physical footprint can take several seconds to fall after memory is freed. Use about ten seconds (`--settle 10`) when comparing current readings on macOS.
 

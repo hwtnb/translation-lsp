@@ -2,13 +2,15 @@
 
 [日本語](README.ja.md)
 
-Translation LSP translates code comments and Markdown in Zed and VS Code, and shows the translation in Hover; the source stays unchanged. It reads comments in more than 40 languages and file formats, including Rust, TypeScript, Python, Go, and shell scripts. The full list is under [Languages](docs/languages.md).
+Translation LSP translates code comments and Markdown in Zed and VS Code, and shows the translation in Hover; the source stays unchanged. It reads comments in more than 50 languages and file formats, including Rust, TypeScript, Python, Go, and shell scripts. The full list is under [Languages](docs/languages.md).
 
 You can translate with ChatGPT using your plan, the Anthropic API, the OpenAI API, or an OpenAI-compatible service such as Ollama. Two translation services, the DeepL API and Google Cloud Translation, also work, as does the translation model PLaMo 3 Translate when you run it yourself. Until you select a provider, the extension sends no text to an external service.
 
 - **Hover:** Hover over a comment to read its translation.
 
   ![A translated doc comment in Zed's Hover, shown as Markdown with its code example](docs/images/hover.png)
+
+- **Symbol Hover (VS Code):** Hover over a name, such as that of a function or a type, to read a translation of what other extensions show in Hover there.
 
 - **Markdown selection:** Select Markdown prose to translate it in the background, then hover over it to read the translation.
 
@@ -46,7 +48,7 @@ If your Zed settings list the language servers of a language, add `"translation-
 
 ### VS Code
 
-Install the Translation LSP extension from the Visual Studio Marketplace in VS Code 1.123 or later. The extension holds the server for your system and downloads nothing.
+Install the Translation LSP extension from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hwtnb.translation-lsp) in VS Code 1.123 or later. The extension holds the server for your system and downloads nothing.
 
 1. In VS Code's Extensions view, search for `Translation LSP` and install the extension of the publisher `hwtnb`.
 2. Open the Settings editor, search for `Translation LSP`, and choose a provider in `Provider: Name`. Then connect it as described under [Set up a provider](#set-up-a-provider).
@@ -86,7 +88,7 @@ To set up a provider:
 
 1. Select a provider in the settings, and optionally set `target_language` (`translationLsp.targetLanguage` in VS Code).
 2. Restart the language server so the new settings apply.
-3. In a supported document, open Code Actions and choose the item in the table below. Saving a key opens a terminal window; paste the key there and press Enter.
+3. In a supported document, open Code Actions and choose the item in the table below. Saving a key opens a terminal window; paste the key there and press Enter. Where no window opens, as in a remote window, run the command shown in the notification; see [When no terminal window opens](docs/providers/anthropic.md#when-no-terminal-window-opens).
 
 The editor-specific steps are:
 
@@ -152,6 +154,7 @@ In Zed, these settings sit next to `provider` in `initialization_options`. In VS
 | Operation | How |
 | --- | --- |
 | Comment Hover | Hover over a supported code comment, or place the cursor in it and open Hover (Zed: `editor: hover`; VS Code: `Show or Focus Hover`). |
+| Symbol Hover (VS Code) | Hover over a name, such as that of a function or a type, to read a translation of what other extensions show in Hover there. |
 | Markdown selection | With automatic selection on, select Markdown prose and keep the selection stable. Translation starts in the background; Hover over that range to read it. |
 | `Translate selection to …` | This Code Action translates the selection immediately, also after a background failure. When it is done, Hover over the selection to read it. |
 | Word lookup | Select up to three words or one identifier on one line. Hover shows a dictionary entry that the model writes. The DeepL API, Google Cloud Translation, and PLaMo Translate translate it instead. |
@@ -167,7 +170,7 @@ The rules of these operations are described under [Usage](docs/usage.md), and th
 ## Before you send text
 
 - Merely passing over a comment can consume provider usage once the editor sends a Hover request.
-- Showing Hover in VS Code can also send the provider the text that other extensions show in it.
+- Showing Hover in VS Code can also send the provider the text that other extensions show in it; see [Symbol Hover](docs/usage.md#symbol-hover).
 - If a comment contains a credential, the credential is sent with it.
 - With automatic selection on (`features.automatic_selection` / `translationLsp.features.automaticSelection`), selecting Markdown prose just to copy it can also send it for translation.
 - Looking up a word also sends the line it is on.
@@ -177,7 +180,11 @@ What each request contains is described under [What is sent](docs/usage.md#what-
 
 ## Documentation
 
-- [Configuration](docs/configuration.md): where settings live in Zed and VS Code, every setting, the server path, and the disk cache.
+- [Configuration](docs/configuration.md): where settings live in Zed and VS Code, every setting, settings errors, the server path, and the disk cache.
+- [Usage](docs/usage.md): each way of translating, canceling and deleting translations, and what is sent.
+- [Behavior](docs/behavior.md): when translation work starts, waits, and stops, automatic pauses, and how translations are cached.
+- [Languages](docs/languages.md): supported languages, what to do when a comment is not translated, and editor language setup.
+- [Development](docs/development/README.md): checks, the mock provider and its samples, CI, and the dependency policy.
 - [ChatGPT](docs/providers/chatgpt.md): settings and connecting your account.
 - [Anthropic API](docs/providers/anthropic.md): settings and the API key.
 - [OpenAI API](docs/providers/openai-api.md): settings and the API key.
@@ -185,10 +192,6 @@ What each request contains is described under [What is sent](docs/usage.md#what-
 - [DeepL API](docs/providers/deepl.md): settings, how the text is sent, and the API key.
 - [Google Cloud Translation](docs/providers/google-translate.md): settings and the API key.
 - [PLaMo Translate](docs/providers/plamo-translate.md): running the model with Ollama, settings, and what is sent.
-- [Usage](docs/usage.md): each way of translating, canceling and deleting translations, and what is sent.
-- [Behavior](docs/behavior.md): when translation work starts, waits, and stops, and how translations are cached.
-- [Languages](docs/languages.md): supported languages, comments that are not translated, and editor language setup.
-- [Development](docs/development/README.md): checks, the mock provider and its samples, CI, and the dependency policy.
 
 ## License
 

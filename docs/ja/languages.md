@@ -56,7 +56,7 @@
 
 VS Codeの[シンボルのホバー](usage.md#シンボルのホバー)は、これらの言語のすべてで使えます。名前に説明が出るかどうかは、入れてあるほかの拡張機能によります。
 
-MarkdownとPlain Textには、読み取るコメントがありません。文章を選択してコードアクションで翻訳するか、文書全体を翻訳して別のタブに開いてください。Markdownでは、本文を選択して安定させるだけでも翻訳を始めます。[Markdownの選択](usage.md#markdownの選択)で説明します。
+Markdownとプレーンテキストには、読み取るコメントがありません。文章を選択してコードアクションで翻訳するか、文書全体を翻訳して別のタブに開いてください。Markdownでは、本文を選択して安定させるだけでも翻訳を始めます。[Markdownの選択](usage.md#markdownの選択)で説明します。
 
 ## コメントが翻訳されないとき
 
@@ -134,7 +134,7 @@ Zedの設定で言語の言語サーバーを明示している場合は、既�
 | CMake | `CMake` | [neocmake拡張](https://github.com/k0tran/zed_neocmake) |
 | GLSL | `GLSL` | [GLSL拡張](https://github.com/zed-industries/zed/tree/main/extensions/glsl) |
 | F# | `FSharp` | [F#拡張](https://github.com/nathanjcollins/zed-fsharp) |
-| Lean | `Lean 4` | [Lean 4拡張](https://github.com/owlx56/zed-lean4) |
+| Lean | `Lean 4` | [Lean 4拡張](https://github.com/reuixiy7/zed-lean4) |
 | JSON | `JSON` | 組み込み |
 | JSONC | `JSONC` | 組み込み |
 | YAML | `YAML` | 組み込み |
@@ -145,7 +145,7 @@ Zedの設定で言語の言語サーバーを明示している場合は、既�
 | Docker Compose | `Docker Compose` | [Dockerfile拡張](https://github.com/zed-extensions/dockerfile) |
 | メイクファイル | `Make` | [Make拡張](https://github.com/caius/zed-make) |
 | Markdown | `Markdown` | 組み込み |
-| Plain Text | `Plain Text` | 組み込み |
+| プレーンテキスト | `Plain Text` | 組み込み |
 
 - C#では、この拡張はRoslynやOmniSharpを置き換えません。並べて追加してください。
 - OCaml拡張は、OCamlとOCamlのインターフェースの両方を提供します。Dockerfile拡張は、DockerfileとDocker Composeの両方を提供します。
@@ -156,7 +156,7 @@ Zedの設定で言語の言語サーバーを明示している場合は、既�
 
 ## VS Codeでの言語対応
 
-VS Code拡張は、[対応する言語](#対応する言語)のすべての言語に加えて、MarkdownとPlain Textでも言語サーバーを起動します。VS Code本体が対応していない言語は、その言語の拡張機能を入れて言語IDが付くようにすると使えます。
+VS Code拡張は、[対応する言語](#対応する言語)のすべての言語に加えて、Markdownとプレーンテキストでも言語サーバーを起動します。VS Code本体が対応していない言語は、その言語の拡張機能を入れて言語IDが付くようにすると使えます。
 
 VS Codeや言語の拡張機能が別の言語IDを付けるファイルでは、サーバーがそれを登録済みの言語へ読み替え、コメントの読み取りと `translationLsp.features.languages` の設定を適用します。
 
