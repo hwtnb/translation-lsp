@@ -1,7 +1,6 @@
 use std::{
     fs,
     path::Path,
-    thread,
     time::{Duration, Instant},
 };
 
@@ -2418,6 +2417,7 @@ fn readers_finish_repeated_pieces_in_seconds() {
         "glsl",
         "fsharp",
         "lean4",
+        "python",
     ] {
         // A Dockerfile reads words only in an instruction that can have a here-document.
         let heads: &[&str] = if language == "dockerfile" {
@@ -2741,6 +2741,7 @@ fn readers_finish_texts_of_several_repeated_parts_in_seconds() {
         "fsharp",
         "lean4",
         "csharp",
+        "python",
     ] {
         for _ in 0..160 {
             let size = (16 + below(49)) << 10;
@@ -3776,53 +3777,6 @@ fn the_limit_stops_c_cpp_csharp_and_python_readers() {
             "{language:?}"
         );
     }
-}
-
-#[test]
-fn reading_stops_at_the_limit_while_parsing_and_while_walking_the_tree() {
-    let uri: Uri = "file:///sample.py".parse().unwrap();
-    let limit = Duration::from_millis(100);
-
-    // Tree-sitter looks at the limit between its steps. On ordinary text a
-    // step is short, so parsing stops close to the limit. Parsed to its end,
-    // this text takes over ten seconds in a debug build.
-    let ordinary = "value = 1\n".repeat(1_600_000);
-    let start = Instant::now();
-    let read = syntax::parse(
-        ordinary.as_bytes(),
-        tree_sitter_python::LANGUAGE.into(),
-        syntax::Recovery::StopAtLiteral,
-        start + limit,
-        |_| None,
-    );
-    let elapsed = start.elapsed();
-    assert!(read.is_none());
-    assert!(elapsed >= limit, "{elapsed:?}");
-    assert!(elapsed < limit + Duration::from_secs(5), "{elapsed:?}");
-
-    // On this many continued lines a step can take seconds on a slow
-    // machine, so only the result is checked here.
-    let continued = "\\\n".repeat(40 * 1024);
-    let read = Comments::parse(Language::Python, &uri, &continued, limit);
-    assert_eq!(read.err(), Some(Failure::TimedOut));
-
-    // This text is parsed at once. Each of its hundreds of nodes is made
-    // slow to visit, so the limit passes during the walk. Visiting them all
-    // would take half a minute and give the comments.
-    let mut visited = 0;
-    let read = syntax::parse(
-        "f()\n".repeat(100).as_bytes(),
-        tree_sitter_python::LANGUAGE.into(),
-        syntax::Recovery::StopAtLiteral,
-        Instant::now() + Duration::from_millis(500),
-        |_| {
-            visited += 1;
-            thread::sleep(Duration::from_millis(50));
-            None
-        },
-    );
-    assert!(read.is_none());
-    assert!(visited > 0);
 }
 
 #[test]

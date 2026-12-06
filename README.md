@@ -65,7 +65,7 @@ Install [Rust through rustup](https://www.rust-lang.org/tools/install) (Rust 1.9
 | macOS | Xcode Command Line Tools (`xcode-select --install`). | `target/release/translation-lsp` |
 | Linux | GCC or Clang with C/C++ development tools; on Debian/Ubuntu, install `build-essential` and `ca-certificates`. | `target/release/translation-lsp` |
 
-Tree-sitter and the TLS provider compile native code. See the TLS provider's [Windows](https://aws.github.io/aws-lc-rs/requirements/windows.html) and [Linux](https://aws.github.io/aws-lc-rs/requirements/linux.html) build requirements for other toolchain configurations.
+The TLS provider compiles native code. See the TLS provider's [Windows](https://aws.github.io/aws-lc-rs/requirements/windows.html) and [Linux](https://aws.github.io/aws-lc-rs/requirements/linux.html) build requirements for other toolchain configurations.
 
 Run the following command from the checkout root. It works in PowerShell, Command Prompt, Bash, and Zsh:
 

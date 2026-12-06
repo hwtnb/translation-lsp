@@ -53,7 +53,6 @@ mod scala;
 mod shell;
 mod sql;
 mod swift;
-mod syntax;
 mod xml;
 mod zig;
 
@@ -192,7 +191,7 @@ fn keep_reading_panics_quiet() {
 }
 
 impl Comments {
-    /// The limit starts here. C, C++, C#, and Python check it while reading.
+    /// The limit covers the whole reading for C, C++, C#, and Python.
     pub fn parse(
         language: Language,
         uri: &Uri,

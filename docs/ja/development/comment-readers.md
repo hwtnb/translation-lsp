@@ -10,11 +10,10 @@
 | --- | --- |
 | Rustコンパイラーの字句解析器 | Rust |
 | Oxcの構文解析器 | JavaScript、TypeScript（HTML文書とコンポーネントファイル内のスクリプトを含む） |
-| Tree-sitterの文法 | Python |
 | `granit-parser` のスキャナー | YAML（Docker Composeを含む） |
-| サーバー自身の読み取り | C、C++、C#、Go、Java、Kotlin、Swift、Ruby、PHP、HTML、Vue.js、Svelte、Astro、XML、CSS、SCSS、SQL、Lua、Zig、Protocol Buffers、GraphQL、Clojure、Haskell、OCaml、Scala、Dart、Elixir、Terraform、Terraform Vars、HCL、Nix、Prisma、Gleam、Erlang、CMake、GLSL、F#、Lean、JSON、TOML、シェルスクリプト、PowerShell、Dockerfile、メイクファイル |
+| サーバー自身の読み取り | C、C++、C#、Python、Go、Java、Kotlin、Swift、Ruby、PHP、HTML、Vue.js、Svelte、Astro、XML、CSS、SCSS、SQL、Lua、Zig、Protocol Buffers、GraphQL、Clojure、Haskell、OCaml、Scala、Dart、Elixir、Terraform、Terraform Vars、HCL、Nix、Prisma、Gleam、Erlang、CMake、GLSL、F#、Lean、JSON、TOML、シェルスクリプト、PowerShell、Dockerfile、メイクファイル |
 
-新しいコード言語には専用の読み取りを書きます。実際のファイルと生成したテキストを使い、見つけたコメントをその言語の字句解析器の結果と比べます。Tree-sitterの文法も候補にする場合は、同じ方法でコメントと読み取り時間を比べます。Rustは既存の字句解析器を、JavaScriptとTypeScriptはOxcを引き続き使います。
+新しいコード言語には専用の読み取りを書きます。実際のファイルと生成したテキストを使い、見つけたコメントをその言語の字句解析器の結果と比べます。Rustは既存の字句解析器を、JavaScriptとTypeScriptはOxcを引き続き使います。
 
 RubyとPHPの専用の読み取りは、文法が言語の字句解析器と食い違う箇所でも字句解析器と一致し、読み取り時間は10分の1以下でした。Java、Kotlin、Swiftの専用の読み取りは、実際のファイルでそれぞれjavac、Kotlinの字句解析器、Swiftコンパイラーと一致し、読み取り時間は約50分の1でした。その中にはKotlinやSwiftの文法とは結果が食い違うファイルもありました。
 
@@ -36,11 +35,11 @@ PowerShellとTOMLの読み取りは、`pwsh-parser` と `toml_parser` の字句�
 
 | 専用のスタックを持つ読み取り |
 | --- |
-| シェルスクリプト、Dockerfile、Kotlin、Swift、Scala、Dart、Elixir、Ruby、PHP、HCL、Nix、F#、Lean、C# |
+| シェルスクリプト、Dockerfile、Kotlin、Swift、Scala、Dart、Elixir、Ruby、PHP、HCL、Nix、F#、Lean、C#、Python |
 
 Rubyの読み取りは、語がローカル変数かどうかを、スコープの深さにかかわらず1つの集合で調べます。
 
-テスト `readers_finish_repeated_pieces_in_seconds` と `readers_finish_texts_of_several_repeated_parts_in_seconds` は、短い文字列を繰り返したテキストで、それぞれYAMLを含む43の言語IDの読み取り時間を確かめます。読み取りを追加するときは、両方のテストに加えてください。テストで確かめられる入力は限られるため、読み取りを変更するときは、現在の文字より前や先を読む箇所も一つずつ確認してください。
+テスト `readers_finish_repeated_pieces_in_seconds` と `readers_finish_texts_of_several_repeated_parts_in_seconds` は、短い文字列を繰り返したテキストで、それぞれYAMLを含む44の言語IDの読み取り時間を確かめます。読み取りを追加するときは、両方のテストに加えてください。テストで確かめられる入力は限られるため、読み取りを変更するときは、現在の文字より前や先を読む箇所も一つずつ確認してください。
 
 ## 言語ごとの規則
 
@@ -82,9 +81,15 @@ C/C++は通常コメントとDoxygen形式（`///`、`//!`、`/**`、`/*!`、末
 
 ### Python
 
-Pythonは `#` コメントと、モジュール・クラス・関数の先頭のドキュメンテーション文字列に対応します。通常の文字列・raw文字列・Unicode文字列、括弧付き、暗黙に連結した文字列を扱います。代入された文字列、f文字列（f-string）、バイト列リテラルは自動翻訳しません。ドキュメンテーション文字列の引用符と接頭辞を除きます。エスケープはPythonとして評価せず、書かれたとおりに送ります。複数行のときは、ブロックコメントと同じように余白を除きます。
+Pythonは `#` コメントと、モジュール・クラス・関数の先頭のドキュメンテーション文字列に対応します。通常の文字列・raw文字列・Unicode文字列、括弧付き、暗黙に連結した文字列を扱います。代入された文字列、f文字列、t文字列、バイト列リテラルは自動翻訳しません。ドキュメンテーション文字列の引用符と接頭辞を除きます。エスケープはPythonとして評価せず、書かれたとおりに送ります。複数行のときは、ブロックコメントと同じように余白を除きます。
 
-シバン（スクリプト先頭の `#!` 行）は除外します。構文エラー範囲を飛ばして抽出を続けます。ただし、エラー範囲に引用符がある場合は、未閉鎖文字列内の内容をコメントと誤認しないようそこで停止します。
+先頭のBOMは読み飛ばし、範囲は元の文書の位置で返します。シバンは0バイト目から始まる場合だけ除外します。f文字列・t文字列の置換式にあるコメントは読み、文字列の本文や書式指定にある`#`は文字列の一部として扱います。括弧付きの暗黙の連結など、ドキュメンテーション文字列の範囲に収まるコメントは個別に翻訳しません。
+
+引用符1個で始まる文字列が閉じていない場合、本文や書式指定にエスケープされていない改行が現れた時点か、ファイル末尾でコメントの抽出を終了します。引用符3個で始まる文字列が閉じていない場合、本文はファイル末尾まで続きます。文字列の本文の外ですでに読んだコメントは表示できます。
+
+括弧が開いたままのときは、文字列や置換式の外で、物理行の先頭にある`def`、`class`、`async def`から、その行の字下げで読み直します。行末のバックスラッシュで行を継いでいる場合も、この読み直しには開いた括弧が必要です。
+
+編集中の置換式で区切り記号が対応しない場合や、名前付きエスケープが壊れている場合、または数値と文字列の接頭辞が区切られていない場合は、後続のコメントを読み取る前に停止することがあります。インデントが不整合でも、コメントの区切りが明確ならその後のコメントを読むことがあります。モジュール先頭の不正な字下げのあとや、予約語を名前にした不正な定義では、普通の文字列をドキュメンテーション文字列と見なすことがあります。
 
 ### Go
 

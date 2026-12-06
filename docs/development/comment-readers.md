@@ -10,11 +10,10 @@ This page describes how the server reads the comments of each language, and the 
 | --- | --- |
 | Rust compiler lexer | Rust |
 | Oxc parser | JavaScript and TypeScript, including scripts in HTML and component files |
-| Tree-sitter grammars | Python |
 | `granit-parser` scanner | YAML, including Docker Compose |
-| Server's own readers | C, C++, Go, C#, Java, Kotlin, Swift, Ruby, PHP, HTML, Vue.js, Svelte, Astro, XML, CSS, SCSS, SQL, Lua, Zig, Protocol Buffers, GraphQL, Clojure, Haskell, OCaml, Scala, Dart, Elixir, Terraform, Terraform Vars, HCL, Nix, Prisma, Gleam, Erlang, CMake, GLSL, F#, Lean, JSON, TOML, shell scripts, PowerShell, Dockerfile, makefiles |
+| Server's own readers | C, C++, C#, Python, Go, Java, Kotlin, Swift, Ruby, PHP, HTML, Vue.js, Svelte, Astro, XML, CSS, SCSS, SQL, Lua, Zig, Protocol Buffers, GraphQL, Clojure, Haskell, OCaml, Scala, Dart, Elixir, Terraform, Terraform Vars, HCL, Nix, Prisma, Gleam, Erlang, CMake, GLSL, F#, Lean, JSON, TOML, shell scripts, PowerShell, Dockerfile, makefiles |
 
-When adding comment extraction for a code language, write a reader and compare the comments it finds with those of the language's lexer on real files and generated texts. Where a Tree-sitter grammar is a candidate too, compare its comments and reading time in the same way. Keep the existing lexer for Rust and Oxc for JavaScript and TypeScript.
+When adding comment extraction for a code language, write a reader and compare the comments it finds with those of the language's lexer on real files and generated texts. Keep the existing lexer for Rust and Oxc for JavaScript and TypeScript.
 
 The readers for Ruby and PHP agreed with the languages' lexers where the grammars differed and used less than a tenth of the time. The readers for Java, Kotlin, and Swift agreed with javac, Kotlin's lexer, and the Swift compiler, respectively, on real files and used about a fiftieth of the time. The Kotlin and Swift grammars differed on some of those files.
 
@@ -36,11 +35,11 @@ The server's own readers avoid recursion. Lookahead and backtracking may revisit
 
 | Readers with their own stack |
 | --- |
-| Shell scripts, Dockerfile, Kotlin, Swift, Scala, Dart, Elixir, Ruby, PHP, HCL, Nix, F#, Lean, C# |
+| Shell scripts, Dockerfile, Kotlin, Swift, Scala, Dart, Elixir, Ruby, PHP, HCL, Nix, F#, Lean, C#, Python |
 
 The Ruby reader looks up whether a word is a local variable in one set, whatever the depth of the scopes.
 
-The tests `readers_finish_repeated_pieces_in_seconds` and `readers_finish_texts_of_several_repeated_parts_in_seconds` each time 43 language IDs, including YAML, on repeated pieces of text. Add a new reader to both. The tests cover a selection of inputs, so when changing a reader, check each place that reads back or ahead of the current character.
+The tests `readers_finish_repeated_pieces_in_seconds` and `readers_finish_texts_of_several_repeated_parts_in_seconds` each time 44 language IDs, including YAML, on repeated pieces of text. Add a new reader to both. The tests cover a selection of inputs, so when changing a reader, check each place that reads back or ahead of the current character.
 
 ## Rules of each language
 
@@ -82,9 +81,15 @@ An unclosed ordinary string or character literal ends at the end of its logical 
 
 ### Python
 
-Python supports `#` comments and docstrings at the beginning of a module, class, or function body. Ordinary, raw, Unicode, parenthesized, and implicitly concatenated string docstrings are supported; assigned strings, f-strings, and bytes are not automatic targets. Quotes and string prefixes are removed from docstrings. Escapes are sent as written, without evaluating Python. A docstring of more than one line is sent without its margin, like a block comment.
+Python supports `#` comments and docstrings at the beginning of a module, class, or function body. Ordinary, raw, Unicode, parenthesized, and implicitly concatenated string docstrings are supported; assigned strings, f-strings, t-strings, and bytes are not automatic targets. Quotes and string prefixes are removed from docstrings. Escapes are sent as written, without evaluating Python. A docstring of more than one line is sent without its margin, like a block comment.
 
-Shebangs are skipped. Syntax-error regions are skipped. If an error region contains a quote, extraction stops there to avoid translating apparent comments inside unfinished strings.
+The reader skips a leading byte order mark (BOM) and uses offsets in the original text. It skips a shebang only when it starts at byte zero. In f-strings and t-strings, comments in replacement expressions are read, while a `#` in literal text or a format specifier stays part of the string. A comment within the range of a docstring, such as between concatenated strings in parentheses, has no separate translation.
+
+An unclosed string opened with one quote stops extraction at the first unescaped line ending in its text or format specifier, or at the end of the file. An unclosed triple-quoted string's text can continue to the end of the file. Comments already read outside the string text stay available.
+
+If a parenthesis, bracket, or brace is still open, the reader resumes at the indentation of a physical line beginning with `def`, `class`, or `async def` outside strings and their replacement expressions. This recovery requires an open group even when a backslash continues the previous line.
+
+The reader can stop before later comments when an unfinished replacement expression has mismatched delimiters or a malformed named escape, or when a number runs into a string prefix. It can still read comments after inconsistent indentation if their lexical boundaries are clear. It can also treat an ordinary string as a docstring after an invalid initial indent at module level, or in a definition whose name is a reserved word.
 
 ### Go
 
