@@ -8,7 +8,7 @@ This page is for working on the extension and the language server, with topics s
 
 The crates use Rust Edition 2024, and the virtual workspace uses resolver 3.
 
-- The native language server and `xtask` require Rust 1.98 or later. Dependency updates take priority over retaining an older minimum Rust version; update the affected requirement when needed.
+- The native language server and `xtask` require Rust 1.100 or later. Dependency updates take priority over retaining an older minimum Rust version; update the affected requirement when needed.
 - The WASM extension declares no `rust-version`. Cargo selects dependency versions for the whole workspace that suit the lowest `rust-version` among its members, so declaring the older compiler of the Zed registry there would hold back the dependencies of the native server. CI builds the extension with the registry's compiler instead.
 
 Keep `Cargo.lock` in version control and use `--locked` for checks and release builds:
@@ -352,7 +352,7 @@ Specify dependencies with Cargo compatibility ranges written as `major.minor`. D
 
 When updating dependencies, review the lockfile changes from `cargo update`, run the checks above, and build both the native server and WASM extension in release mode. When updating `zed_extension_api`, also check the target Zed host's API support.
 
-The Rust lexer does not compile unless `unicode-ident` and `unicode-properties` use the same Unicode version. When an update moves only one of them to a newer Unicode version, pin that one to its previous version, as the one exception to compatibility ranges, and remove the pin when the other follows.
+The Rust lexer takes the Unicode crates it uses at exact versions and does not compile unless the Unicode version of Rust's `char` is the same as theirs. A lexer update that moves to a newer Unicode version therefore needs a newer Rust: raise the minimum Rust version above with it.
 
 ## Dependency notices
 

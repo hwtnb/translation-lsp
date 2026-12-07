@@ -22,6 +22,7 @@ const DECLARED: &[(&str, &str)] = &[
     ("dunce", "CC0-1.0 OR MIT-0 OR Apache-2.0"),
     // The same choice of licenses in an older notation.
     ("ra-ap-rustc_lexer", "MIT / Apache-2.0"),
+    ("ra-ap-rustc_unicode", "MIT / Apache-2.0"),
 ];
 
 /// How often to run cargo-about when it cannot download a license file.

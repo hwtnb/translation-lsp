@@ -59,7 +59,7 @@ There is no package for Alpine Linux or other Linux distributions with musl, nor
 
 ### Build the server from source
 
-Install [Rust through rustup](https://www.rust-lang.org/tools/install) (Rust 1.98 or later) and a C/C++ toolchain, which the native dependencies need:
+Install [Rust through rustup](https://www.rust-lang.org/tools/install) (Rust 1.100 or later) and a C/C++ toolchain, which the native dependencies need:
 
 | OS | Build prerequisites | Native executable |
 | --- | --- | --- |

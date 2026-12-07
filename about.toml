@@ -166,10 +166,15 @@ git = [{ path = "LICENSE", checksum = "95ced5ecf1133fbf41d409b5555c86c344f83f3b0
 license = "MIT"
 git = [{ path = "LICENSE", checksum = "95ced5ecf1133fbf41d409b5555c86c344f83f3b019926057ddbc07cfdcc27b3" }]
 
-# This crate does not record its commit where cargo-about looks for it. Its
-# description names the commit of rust-lang/rust; copy it from there when
-# updating the crate.
+# These crates do not record their commit where cargo-about looks for it.
+# Their descriptions name the commit of rust-lang/rust; copy it from there
+# when updating the crates.
 [ra-ap-rustc_lexer.clarify]
 license = "MIT OR Apache-2.0"
-override-git-commit = "342d74463af7dd3018ef6aa04dd5500c2deb5bd1"
+override-git-commit = "50d1ab17071cc97e142e974abb2283d6a9084fdb"
+git = [{ path = "LICENSE-MIT", license = "MIT", checksum = "b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1" }]
+
+[ra-ap-rustc_unicode.clarify]
+license = "MIT OR Apache-2.0"
+override-git-commit = "50d1ab17071cc97e142e974abb2283d6a9084fdb"
 git = [{ path = "LICENSE-MIT", license = "MIT", checksum = "b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1" }]
