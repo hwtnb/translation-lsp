@@ -25,7 +25,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 
 設定で `"provider": { "name": "mock" }` にすると、サーバーはモックのプロバイダーを使います。文章を外部へ送らず、同梱サンプルの決まった日本語訳を返すため、アカウントやAPIキーなしでZedとVS Codeでの流れを確かめられます。
 
-モックのプロバイダーは、下のコメントのサンプルと「モック」と書いたサンプル、その改行の違い、語 `retry_count` だけに対応します。ほかの本文や日本語以外の訳先ではエラーを返します。ホバーの見出しには `Mock translation (fixed sample)` と表示します。
+モックのプロバイダーは、下のコメントのサンプルと「モック」と書いたサンプル、その改行の違い、語 `retry_count` だけに対応します。ほかの本文や日本語以外の訳先ではエラーを返します。`hover.header` を有効にすると、ホバーの見出しに `Mock translation (fixed sample)` と表示します。
 
 ### コメントのサンプル
 
@@ -199,7 +199,7 @@ cargo run -p xtask --locked -- package-vscode --target aarch64-apple-darwin
 | `showTranslation` | `translation-lsp.show-translation` は、カードの代わりに通知 `translation-lsp/showTranslation` を送ります。拡張は訳文と失敗理由のどちらも、コメント欄の書き手名を `Translation LSP: <言語名>` にします。言語名は `targetLanguage` をVS Codeの表示言語で引き、名前が分からなければ元の値を使います。 |
 | `openSettings` | 設定を開くとき、Zedの設定ファイルを開く代わりに、要求 `translation-lsp/openSettings` を引数 `null` で送ります。成功の応答は、設定が開いたことを表します。Zedの設定を指す文言は、設定を指す文言になります。 |
 | `choose` | ユーザーが開くメニュー（`Settings` や、プロバイダーのアカウントのメニュー）と、キャッシュした訳文をすべて削除する前と保存したキーを削除する前の確認は、ボタン付きのメッセージの代わりに、要求 `translation-lsp/choose` を送ります。プロバイダーが未設定のときにサーバーが自分で出す案内は、メッセージのままです。 |
-| `themeIcons` | ホバーの見出しは `$(globe) Translation LSP` です。ホバーと `showTranslation` では、`(` の前の `$` の後ろに単語結合子を入れ、`$(` を含むURLと `#節` はリンクにしません。VS Codeが訳文からアイコンを描かないようにするためです。CodeLensの行では、アイコン名の前にバックスラッシュを入れます。 |
+| `themeIcons` | `hover.header` を有効にすると、ホバーの見出しは `$(globe) Translation LSP` になります。ホバーと `showTranslation` では、`(` の前の `$` の後ろに単語結合子を入れ、`$(` を含むURLと `#節` はリンクにしません。VS Codeが訳文からアイコンを描かないようにするためです。CodeLensの行では、アイコン名の前にバックスラッシュを入れます。 |
 
 標準の `general.markdown.parser` が `marked` のクライアント（VS Codeがそうです）には、サーバーはMarkdownの文書の訳文を、Zedの読み方と、pulldown-cmarkをmarkedの拡張（表、取り消し線、タスクリスト）だけで読む読み方の両方で検査します。後者はmarkedに近づけた読み方です。markedには、脚注や見出しの属性など、Zedのほかの拡張がありません。
 

@@ -36,8 +36,25 @@ pub(crate) struct CommentSpan {
     pub range: Range,
     /// The length of the group's source in bytes, for input limits.
     pub length: usize,
+    /// Whether the group shares its first or last line with other text.
+    pub inline: bool,
     /// The indices in this document's parsed comments.
     group: ByteRange<usize>,
+}
+
+/// Looks only as far as the nearest non-space or LSP line break, even
+/// when a single line contains many comments.
+fn is_inline_comment(text: &str, bytes: ByteRange<usize>) -> bool {
+    let on_line = |c: &char| !matches!(c, '\r' | '\n');
+    text[..bytes.start]
+        .chars()
+        .rev()
+        .take_while(on_line)
+        .any(|c| !c.is_whitespace())
+        || text[bytes.end..]
+            .chars()
+            .take_while(on_line)
+            .any(|c| !c.is_whitespace())
 }
 
 pub(crate) struct TranslationInput {
@@ -306,6 +323,7 @@ impl Document {
                     Some(CommentSpan {
                         range,
                         length: bytes.len(),
+                        inline: is_inline_comment(text, bytes),
                         group,
                     })
                 })
@@ -316,6 +334,16 @@ impl Document {
     /// The comment ranges read for this version, in source order.
     pub fn comment_ranges(&self) -> &[CommentSpan] {
         self.comment_ranges.as_deref().unwrap_or_default()
+    }
+
+    /// Whether a range, including a selection of part of a comment,
+    /// lies entirely inside one inline comment group.
+    pub fn inside_inline_comment(&self, range: Range) -> bool {
+        let comments = self.comment_ranges();
+        let index = comments.partition_point(|comment| comment.range.end <= range.start);
+        comments.get(index).is_some_and(|comment| {
+            comment.inline && comment.range.start <= range.start && range.end <= comment.range.end
+        })
     }
 
     /// The body sent for a comment span from this version.
@@ -467,6 +495,36 @@ mod tests {
             Range::new(Position::new(0, last_start), Position::new(0, last_end))
         );
         assert!(elapsed < Duration::from_secs(9), "{elapsed:?}");
+    }
+
+    #[test]
+    fn inline_comments_share_the_first_or_last_lsp_line_with_other_text() {
+        for (language, source, expected) in [
+            ("rust", "// alone", false),
+            ("rust", " \t/* alone */\t \u{3000}", false),
+            ("rust", "x(); // after", true),
+            ("rust", "/* before */ x();", true),
+            ("rust", "x(); /* between */ y();", true),
+            ("rust", "x(); /* first\nlast */", true),
+            ("rust", "/* first\nlast */ x();", true),
+            ("rust", "x();\n\t/* first\nlast */  \ny();", false),
+            ("html", "<p><!-- note -->", true),
+            ("javascript", "x();\u{2028}// first\n// second", true),
+            ("csharp", "x();\u{85}// first\n// second", true),
+            ("php", "<?php\n// first\n// second ?>", true),
+            ("php", "<?php\n// first\n// second\n?>", false),
+        ] {
+            for ending in ["\n", "\r\n", "\r"] {
+                let text = source.replace('\n', ending);
+                let uri = "untitled:sample".parse().unwrap();
+                let mut document = Document::new(1, 1, language.into(), text.clone());
+                document.read_comment_ranges(&uri, LIMIT);
+                let [comment] = document.comment_ranges() else {
+                    panic!("Expected one group in {text:?}");
+                };
+                assert_eq!(comment.inline, expected, "{text:?}");
+            }
+        }
     }
 
     #[test]

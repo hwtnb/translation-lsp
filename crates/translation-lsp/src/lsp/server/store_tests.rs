@@ -529,7 +529,7 @@ fn a_dictionary_entry_is_stored_with_its_line() {
 fn stored_icon_names_show_as_written_in_a_client_with_theme_icons() {
     let scratch = Scratch::new();
     let provider = Counter::default();
-    let settings = json!({"disk_cache": {"enabled": true}});
+    let settings = json!({"disk_cache": {"enabled": true}, "hover": {"header": true}});
     let code = "// Run $(sync) now.\nfn a() {}\n";
     let prose = "Run $(sync) here.";
     let term = Range::new(Position::new(0, 4), Position::new(0, 11));

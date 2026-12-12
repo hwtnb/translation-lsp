@@ -17,6 +17,8 @@ pub(crate) enum Feature {
     /// The CodeLens line on a comment with no translation, failure, or one in
     /// progress.
     CommentLens,
+    /// CodeLenses within comments that share a line with code.
+    InlineCommentLens,
 }
 
 impl Feature {
@@ -27,8 +29,13 @@ impl Feature {
             Self::AutomaticSelection => language == Language::Markdown,
             Self::SelectionAction => true,
             Self::DocumentAction => language.is_prose(),
-            Self::CommentLens => !language.is_prose(),
+            Self::CommentLens | Self::InlineCommentLens => !language.is_prose(),
         }
+    }
+
+    /// Whether the feature is enabled when both switches are omitted.
+    fn enabled_by_default(self) -> bool {
+        self != Self::InlineCommentLens
     }
 
     /// Whether the feature starts translations without being asked.
@@ -57,6 +64,7 @@ impl fmt::Display for Feature {
             Self::SelectionAction => "selection_action",
             Self::DocumentAction => "document_action",
             Self::CommentLens => "comment_lens",
+            Self::InlineCommentLens => "inline_comment_lens",
         })
     }
 }
@@ -64,7 +72,7 @@ impl fmt::Display for Feature {
 type Switches = HashMap<Feature, bool>;
 
 /// `features`: the switches written for every language, and those written for
-/// one language under `languages`. An omitted switch leaves the feature on.
+/// one language under `languages`.
 #[derive(Clone, Default, Deserialize)]
 pub(crate) struct Features {
     #[serde(default)]
@@ -90,7 +98,7 @@ impl Features {
             .and_then(|switches| switches.get(&feature))
             .or_else(|| self.switches.get(&feature))
             .copied()
-            .unwrap_or(true)
+            .unwrap_or_else(|| feature.enabled_by_default())
     }
 
     /// Whether the automatic features are turned off until the server stops.
@@ -172,13 +180,14 @@ mod tests {
     ];
 
     const GENERIC: &str = "Invalid translation settings: check field names and value types";
-    const FEATURES: [(Feature, &str); 6] = [
+    const FEATURES: [(Feature, &str); 7] = [
         (Feature::CommentHover, "comment_hover"),
         (Feature::SymbolHover, "symbol_hover"),
         (Feature::AutomaticSelection, "automatic_selection"),
         (Feature::SelectionAction, "selection_action"),
         (Feature::DocumentAction, "document_action"),
         (Feature::CommentLens, "comment_lens"),
+        (Feature::InlineCommentLens, "inline_comment_lens"),
     ];
 
     fn features(features: Value) -> Result<Features, ConfigError> {
@@ -209,7 +218,7 @@ mod tests {
     }
 
     #[test]
-    fn every_feature_is_on_until_a_switch_turns_it_off() {
+    fn only_inline_comment_lens_is_off_by_default() {
         let omitted = [
             Settings::from_options(None).unwrap().features,
             Settings::from_options(Some(json!({}))).unwrap().features,
@@ -220,20 +229,21 @@ mod tests {
         for features in &omitted {
             for (feature, name) in FEATURES {
                 for language_id in LANGUAGE_IDS {
-                    assert!(
+                    assert_eq!(
                         features.enables(feature, Language::from_id(language_id)),
+                        feature != Feature::InlineCommentLens,
                         "{name} {language_id}"
                     );
                 }
             }
         }
-        for (off, name) in FEATURES {
-            let features = features(json!({(name): false})).unwrap();
+        for (switched, name) in FEATURES {
+            let features = features(json!({(name): !switched.enabled_by_default()})).unwrap();
             for (feature, _) in FEATURES {
                 for language_id in LANGUAGE_IDS {
                     assert_eq!(
                         features.enables(feature, Language::from_id(language_id)),
-                        feature != off,
+                        feature.enabled_by_default() != (feature == switched),
                         "{name} {language_id}"
                     );
                 }
@@ -259,7 +269,11 @@ mod tests {
         // Each feature is switched in the first language it runs in.
         for (feature, name) in FEATURES {
             let language = feature.language_ids()[0];
-            for (everywhere, own) in [(None, false), (Some(true), false), (Some(false), true)] {
+            for (everywhere, own) in [
+                (None, !feature.enabled_by_default()),
+                (Some(true), false),
+                (Some(false), true),
+            ] {
                 let mut written = json!({"languages": {(language): {(name): own}}});
                 if let Some(everywhere) = everywhere {
                     written[name] = json!(everywhere);
@@ -275,7 +289,10 @@ mod tests {
                 // The other features keep their own switches.
                 for (other, _) in FEATURES {
                     if other != feature {
-                        assert!(features.enables(other, Language::from_id(language)));
+                        assert_eq!(
+                            features.enables(other, Language::from_id(language)),
+                            other.enabled_by_default()
+                        );
                     }
                 }
             }
@@ -396,6 +413,7 @@ mod tests {
                 &["markdown", "plaintext"][..],
             ),
             (Feature::CommentLens, "comment_lens", comments),
+            (Feature::InlineCommentLens, "inline_comment_lens", comments),
         ] {
             assert_eq!(feature.language_ids(), language_ids);
             for language_id in LANGUAGE_IDS {
@@ -440,8 +458,10 @@ mod tests {
 
     #[test]
     fn pausing_turns_off_only_the_automatic_features_until_resumed() {
-        let mut features =
-            features(json!({"languages": {"rust": {"comment_hover": false}}})).unwrap();
+        let mut features = features(
+            json!({"inline_comment_lens": true, "languages": {"rust": {"comment_hover": false}}}),
+        )
+        .unwrap();
         let enabled = |features: &Features, language| {
             FEATURES.map(|(feature, _)| features.enables(feature, Some(language)))
         };
@@ -449,13 +469,13 @@ mod tests {
         assert!(features.automatic_paused());
         assert_eq!(
             enabled(&features, Language::Markdown),
-            [false, false, false, true, true, true]
+            [false, false, false, true, true, true, true]
         );
         features.pause_automatic(false);
-        assert_eq!(enabled(&features, Language::Markdown), [true; 6]);
+        assert_eq!(enabled(&features, Language::Markdown), [true; 7]);
         assert_eq!(
             enabled(&features, Language::Rust),
-            [false, true, true, true, true, true]
+            [false, true, true, true, true, true, true]
         );
     }
 }

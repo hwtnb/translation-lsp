@@ -29,10 +29,11 @@ The extension ID, language server settings key, and native executable name are `
           "automatic_selection": true,
           "selection_action": true,
           "document_action": true,
-          "comment_lens": true
+          "comment_lens": true,
+          "inline_comment_lens": false
         },
         "hover": {
-          "header": true,
+          "header": false,
           "format": "markdown"
         },
         "translation_limits": {
@@ -97,7 +98,7 @@ The DeepL API, Google Cloud Translation, and PLaMo Translate take no instruction
 
 ## Features
 
-`features` turns each way of starting a translation, and the CodeLens line on comments, on or off, for every language or for one language. Every switch is a boolean and defaults to `true`.
+`features` turns each way of starting a translation, and the CodeLens line on comments, on or off, for every language or for one language. Each switch takes `true` or `false`. Only `inline_comment_lens` defaults to `false`. All other switches default to `true`.
 
 | Zed (`initialization_options`) | VS Code | What it turns on or off | Language IDs |
 | --- | --- | --- | --- |
@@ -107,9 +108,10 @@ The DeepL API, Google Cloud Translation, and PLaMo Translate take no instruction
 | `features.selection_action` | `translationLsp.features.selectionAction` | The `Translate selection to …` Code Action. | Every language ID in the table below |
 | `features.document_action` | `translationLsp.features.documentAction` | The `Translate selection to … and open in tab` and `Translate document to … and open in tab` Code Actions. | `markdown`, `plaintext` |
 | `features.comment_lens` | `translationLsp.features.commentLens` | The [CodeLens](usage.md#codelens) line on a comment with no translation, failure, or translation in progress. | All language IDs below except `markdown` and `plaintext` |
+| `features.inline_comment_lens` | `translationLsp.features.inlineCommentLens` | [CodeLenses](usage.md#codelens) on comments that share a line with code, including translations, failures, and work in progress. | All language IDs below except `markdown` and `plaintext` |
 | `features.languages` | `translationLsp.features.languages` | Per-language overrides keyed by language ID, using the snake_case feature names inside. | — |
 
-`features`, each setting inside it, `languages`, each language inside `languages`, and each setting of a language can be omitted. For a feature in a language, the value under `languages.<language ID>` applies. Without it, the top-level feature value applies; without that either, the feature is on.
+`features`, each setting inside it, `languages`, each language inside `languages`, and each setting of a language can be omitted. For a feature in a language, the value under `languages.<language ID>` applies. If omitted, the top-level switch applies. If both are omitted, the feature uses its default.
 
 The following example turns tab translations off in every language, and comment Hover off in YAML and TOML (in VS Code, write only the `languages` object under `translationLsp.features.languages` and set `translationLsp.features.documentAction` to `false`):
 
@@ -198,7 +200,7 @@ In VS Code, settings under `javascript`, `kotlin`, `proto`, and `hcl` also apply
 
 | Zed (`initialization_options`) | VS Code | Default | Allowed values | Effect |
 | --- | --- | --- | --- | --- |
-| `hover.header` | `translationLsp.hover.header` | `true` | `true`, `false` | With `false`, Hover shows a translation without the title `Translation LSP`, the provider's note, and the rule below them. Hover still titles a failure. |
+| `hover.header` | `translationLsp.hover.header` | `false` | `true`, `false` | With `true`, Hover shows the title `Translation LSP`, any provider note, and a rule above the translation. Failures always have a heading. |
 | `hover.format` | `translationLsp.hover.format` | `"markdown"` | `"markdown"`, `"text"` | `"markdown"` shows a translation with the formatting it writes and other characters as written. `"text"` shows it in a code block as written. A dictionary entry shows formatted with both. See [How Hover shows a translation](usage.md#how-hover-shows-a-translation). |
 
 Any other setting inside `hover`, or any other value, is a settings error.

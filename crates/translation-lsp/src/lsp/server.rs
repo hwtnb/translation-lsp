@@ -1114,8 +1114,11 @@ impl<P: TranslationProvider> Server<P> {
     /// a line above the first one, with the tab translation of the document.
     /// In code, a comment gets Translate until it has a translation, a
     /// failure, or one in progress, and each comment ends with Settings, which
-    /// opens the menu. When `comment_lens` is off, only those comments get a
-    /// line, and the menu takes the line above the first one, as in Markdown.
+    /// opens the menu. Unless `inline_comment_lens` is on, a comment that
+    /// shares a line with code gets no lenses, even for a selection within
+    /// it. With `comment_lens` off, only translations, failures and work
+    /// in progress get a line, and the menu goes above the first line, as
+    /// in Markdown.
     /// A translation shows its first line, and a dictionary entry its term and
     /// first meaning; either line shows all of it. A failure gets Retry; and
     /// one in progress, Cancel. With `comment_lens`, the comments with
@@ -1133,6 +1136,11 @@ impl<P: TranslationProvider> Server<P> {
                 .settings
                 .features
                 .enables(Feature::CommentLens, document.language);
+        let hide_inline = !prose
+            && !self
+                .settings
+                .features
+                .enables(Feature::InlineCommentLens, document.language);
         if comment_lines {
             document.read_comment_ranges(&uri, limit);
             report_comment_failure(&self.ui, &uri, document)?;
@@ -1143,6 +1151,7 @@ impl<P: TranslationProvider> Server<P> {
             self.cache.retain_context(context);
         }
         let document = &self.documents[&uri];
+        let (version, session) = (document.version, document.session);
         let ready = context.is_some();
         let translates = ready
             && self
@@ -1152,8 +1161,8 @@ impl<P: TranslationProvider> Server<P> {
         let target = |range| {
             Some([LensArgument::Target(TranslationTarget {
                 uri: uri.clone(),
-                version: document.version,
-                session: document.session,
+                version,
+                session,
                 range,
                 target_language: self.settings.target_language.clone(),
             })])
@@ -1228,6 +1237,18 @@ impl<P: TranslationProvider> Server<P> {
             menu.append(&mut lenses);
             return Ok(menu);
         }
+        if !comment_lines && lenses.is_empty() {
+            return Ok(self.menu_lenses(None));
+        }
+        if hide_inline && !comment_lines {
+            let document = self.documents.get_mut(&uri).unwrap();
+            document.read_comment_ranges(&uri, limit);
+            report_comment_failure(&self.ui, &uri, document)?;
+        }
+        let document = &self.documents[&uri];
+        if hide_inline {
+            lenses.retain(|lens| !document.inside_inline_comment(lens.range));
+        }
         let mut ranges: Vec<Range> = Vec::new();
         let mut seen = HashSet::new();
         for lens in &lenses {
@@ -1237,6 +1258,9 @@ impl<P: TranslationProvider> Server<P> {
         }
         if comment_lines {
             for comment in document.comment_ranges() {
+                if hide_inline && comment.inline {
+                    continue;
+                }
                 let range = comment.range;
                 if seen.insert(range) {
                     if translates {

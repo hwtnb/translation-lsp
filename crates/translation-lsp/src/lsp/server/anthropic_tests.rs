@@ -216,12 +216,7 @@ async fn a_selected_term_is_shown_as_an_entry_and_a_one_word_comment_as_a_transl
         panic!("Expected Hover response");
     };
     let comment = response.response_result.unwrap();
-    assert!(
-        comment["contents"]["value"]
-            .as_str()
-            .unwrap()
-            .ends_with("\n\n訳Retain")
-    );
+    assert_eq!(comment["contents"]["value"], "訳Retain");
 
     let target = TranslationTarget {
         uri: uri.clone(),
@@ -239,7 +234,7 @@ async fn a_selected_term_is_shown_as_an_entry_and_a_one_word_comment_as_a_transl
     let entry = server.hover(3.into(), hover(1, 8)).unwrap().unwrap();
     assert_eq!(
         entry["contents"]["value"],
-        "> **Translation LSP**\n\n---\n\n**retain\\_completed** — 語\n\n1. 訳retain\\_completed\n"
+        "**retain\\_completed** — 語\n\n1. 訳retain\\_completed\n"
     );
     let state = fixture.state.lock().unwrap();
     let request: Value = serde_json::from_str(&state.records[1].body).unwrap();

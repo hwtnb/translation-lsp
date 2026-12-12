@@ -23,3 +23,10 @@ def describe_retry(retry_options, width):
         retry_options["name"]  # Use the display name in the template.
     }"
     return text, template
+
+
+def pending_request():
+    # A request that waits to be sent.
+    request = "GET /"
+    address = "localhost"  # The address that the request is sent to.
+    return request, address

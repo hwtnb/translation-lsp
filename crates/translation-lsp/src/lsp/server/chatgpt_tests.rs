@@ -284,12 +284,7 @@ async fn configured_auto_toggle_keeps_non_ja_manual_and_comment_translation() {
             )
             .unwrap()
             .unwrap();
-        assert!(
-            markdown["contents"]["value"]
-                .as_str()
-                .unwrap()
-                .ends_with("\n\nTranslated sentence.")
-        );
+        assert_eq!(markdown["contents"]["value"], "Translated sentence.");
         assert_eq!(server.documents[&uri].text(), Some("First sentence."));
         // The stored translation of the same text would answer the comment
         // without a request.
@@ -317,11 +312,9 @@ async fn configured_auto_toggle_keeps_non_ja_manual_and_comment_translation() {
         let Message::Response(comment) = client.receiver.try_recv().unwrap() else {
             panic!("Expected comment Hover");
         };
-        assert!(
-            comment.response_result.unwrap()["contents"]["value"]
-                .as_str()
-                .unwrap()
-                .ends_with("\n\nTranslated sentence\\.")
+        assert_eq!(
+            comment.response_result.unwrap()["contents"]["value"],
+            "Translated sentence\\."
         );
         assert_eq!(
             server.documents[&comment_uri].text(),
@@ -564,13 +557,7 @@ async fn documentation_comments_reach_http_and_return_translated_hover() {
             panic!("Expected Hover response");
         };
         let hover = reply.response_result.unwrap();
-        assert!(
-            hover["contents"]["value"]
-                .as_str()
-                .unwrap()
-                .ends_with(&format!("\n\n{shown}")),
-            "{hover}"
-        );
+        assert_eq!(hover["contents"]["value"], shown);
         assert_eq!(server.documents[&uri].text(), Some(source));
         assert!(client.receiver.try_recv().is_err());
     }

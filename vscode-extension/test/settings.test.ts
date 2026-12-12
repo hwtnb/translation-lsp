@@ -39,6 +39,8 @@ test("only the settings the user wrote are sent", () => {
         sourceLanguage: "",
         hoverTimeoutMs: 5000,
         "features.commentHover": false,
+        "features.inlineCommentLens": true,
+        "hover.header": true,
         "features.languages": { yaml: { comment_hover: false } },
         "translationLimits.inputKib.hover": 32,
         "translationLimits.work.hoverWaiters": 4,
@@ -48,7 +50,12 @@ test("only the settings the user wrote are sent", () => {
   ).toStrictEqual({
     target_language: "fr",
     hover_timeout_ms: 5000,
-    features: { comment_hover: false, languages: { yaml: { comment_hover: false } } },
+    features: {
+      comment_hover: false,
+      inline_comment_lens: true,
+      languages: { yaml: { comment_hover: false } },
+    },
+    hover: { header: true },
     translation_limits: { input_kib: { hover: 32 }, work: { hover_waiters: 4 } },
     disk_cache: { enabled: true },
   });

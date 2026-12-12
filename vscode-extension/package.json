@@ -288,11 +288,17 @@
             "markdownDescription": "%setting.features.commentLens%",
             "order": 5
           },
+          "translationLsp.features.inlineCommentLens": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "%setting.features.inlineCommentLens%",
+            "order": 6
+          },
           "translationLsp.features.languages": {
             "type": "object",
             "default": {},
             "markdownDescription": "%setting.features.languages%",
-            "order": 6
+            "order": 7
           }
         }
       },
@@ -303,7 +309,7 @@
         "properties": {
           "translationLsp.hover.header": {
             "type": "boolean",
-            "default": true,
+            "default": false,
             "markdownDescription": "%setting.hover.header%",
             "order": 0
           },

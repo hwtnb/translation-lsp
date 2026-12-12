@@ -388,7 +388,10 @@ mod tests {
                 false,
                 note,
             );
-            preview.hover.format = format;
+            preview.hover = HoverSettings {
+                header: true,
+                format,
+            };
             let value = value(&preview);
             assert!(value.starts_with("> **Translation LSP**"));
             assert!(!value.contains("ChatGPT 翻訳"));
@@ -544,7 +547,10 @@ mod tests {
             (Form::Entry(String::new()), HoverFormat::Markdown),
         ] {
             preview.form = form;
-            preview.hover.format = format;
+            preview.hover = HoverSettings {
+                header: true,
+                format,
+            };
             let HoverContents::Markup(content) =
                 preview.hover(preview.range.start, ICONS).unwrap().contents
             else {

@@ -25,7 +25,7 @@ Release builds strip symbols and use thin LTO (`Cargo.toml`).
 
 With `"provider": { "name": "mock" }` in the settings, the server uses the mock provider. It sends no text to an external service and returns fixed Japanese translations of the bundled samples, so the Zed and VS Code flows can be checked without an account or an API key.
 
-The mock provider supports only the comment samples and the samples marked Mock below, their newline variations, and the term `retry_count`. It returns an error for other text or target languages other than Japanese. The Hover header identifies its translations as `Mock translation (fixed sample)`.
+The mock provider supports only the comment samples and the samples marked Mock below, their newline variations, and the term `retry_count`. It returns an error for other text or target languages other than Japanese. With `hover.header` on, the Hover header identifies its translations as `Mock translation (fixed sample)`.
 
 ### Comment samples
 
@@ -199,7 +199,7 @@ The extension names the messages it takes under `capabilities.experimental.trans
 | `showTranslation` | `translation-lsp.show-translation` sends the notification `translation-lsp/showTranslation` in place of a card. The extension uses `Translation LSP: <language name>` as the comment author for both translations and errors. The name comes from `targetLanguage` and the VS Code display language, with the original value as a fallback. |
 | `openSettings` | Opening the settings sends the request `translation-lsp/openSettings`, with `null` as its parameters, in place of opening Zed's settings file. A success means the settings opened. The texts that name Zed's settings name the settings instead. |
 | `choose` | A menu that the user opens, such as `Settings` or the account menu of the provider, and the question before every cached translation is deleted or a saved key is removed, send the request `translation-lsp/choose` in place of a message with buttons. The prompt that the server opens itself when no provider is set stays a message. |
-| `themeIcons` | The Hover header is `$(globe) Translation LSP`. In Hover and in `showTranslation`, the server puts a word joiner after each `$` before `(`, and makes no link to a URL or a `#section` with `$(`, so that VS Code draws no icon from a translation. In a CodeLens line, it puts a backslash before each icon name. |
+| `themeIcons` | With `hover.header` on, the title is `$(globe) Translation LSP`. In Hover and in `showTranslation`, the server puts a word joiner after each `$` before `(`, and makes no link to a URL or a `#section` with `$(`, so that VS Code draws no icon from a translation. In a CodeLens line, it puts a backslash before each icon name. |
 
 For a client whose standard `general.markdown.parser` is `marked`, as VS Code's is, the server checks the translation of a Markdown document as Zed reads it and as pulldown-cmark reads it with only the extensions of marked: tables, strikethrough, and task lists. This comes close to marked, which has none of Zed's other extensions, such as footnotes and heading attributes.
 

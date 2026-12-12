@@ -135,6 +135,7 @@ fn server_settings() -> Vec<(String, Value)> {
         (Feature::SelectionAction, "selection_action"),
         (Feature::DocumentAction, "document_action"),
         (Feature::CommentLens, "comment_lens"),
+        (Feature::InlineCommentLens, "inline_comment_lens"),
     ] {
         let default = json!(defaults.features.enables(feature, None));
         settings.push((format!("features.{name}"), default));

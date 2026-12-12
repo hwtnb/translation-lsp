@@ -504,6 +504,52 @@ fn looking_up_again_after_a_store_reads_memory_only() {
 }
 
 #[test]
+fn an_edit_restores_a_hidden_inline_translation_even_with_comment_hover_off() {
+    let provider = Counter::default();
+    let mut editor = Editor::new(
+        provider.clone(),
+        json!({"features": {"comment_hover": false}}),
+        None,
+    );
+    let uri = editor.open("a.rs", "rust", "x(); // Alpha comment.\ny();");
+    let range = Range::new(Position::new(0, 5), Position::new(0, 22));
+    editor.translate(&uri, range, PendingReply::Command { notice: false });
+    let before = editor.hover(&uri, range.start);
+    assert_eq!(shown(&before), r"訳\: Alpha comment\.");
+    editor.edit(&uri, "x(); // Alpha comment.\nz();");
+    assert_eq!(editor.hover(&uri, range.start), Value::Null);
+    assert!(editor.lens_lines(&uri).is_empty());
+    if editor.lookups() != 0 {
+        editor.take_stored();
+    }
+    assert!(editor.lens_lines(&uri).is_empty());
+    assert_eq!(editor.hover(&uri, range.start), before);
+    assert_eq!(editor.lookups(), 1);
+    assert_eq!(provider.sent(), ["Alpha comment."]);
+}
+
+#[test]
+fn a_same_language_record_alone_does_not_build_comment_ranges_for_lenses() {
+    let provider = Counter::default();
+    provider.record().same_language = true;
+    let mut editor = Editor::new(
+        provider,
+        json!({"features": {"comment_lens": false, "inline_comment_lens": false}}),
+        None,
+    );
+    let uri = editor.open("a.rs", "rust", CODE);
+    assert_eq!(editor.hover(&uri, FIRST), Value::Null);
+    assert!(editor.server.cache.same_language(&uri, FIRST_COMMENT));
+    assert!(editor.server.documents[&uri].comment_ranges().is_empty());
+    let menu = ["Translation LSP: Auto-translate: On", "Zed settings"];
+    assert_eq!(
+        editor.lens_lines(&uri),
+        BTreeMap::from([(0, menu.map(String::from).to_vec())])
+    );
+    assert!(editor.server.documents[&uri].comment_ranges().is_empty());
+}
+
+#[test]
 fn edits_read_only_comments_with_new_keys() {
     let scratch = Scratch::new();
     let mut editor = Editor::new(

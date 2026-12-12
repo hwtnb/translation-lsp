@@ -14,7 +14,7 @@ You can translate with ChatGPT using your plan, the Anthropic API, the OpenAI AP
 
 - **Markdown selection:** Select Markdown prose to translate it in the background, then hover over it to read the translation.
 
-- **CodeLens:** With CodeLens on, the first line of the translation shows above the comment; click it to read all of it.
+- **CodeLens:** Click the first line of a translation above a comment to read it in full. By default, comments that share a line with code have no CodeLens.
 
   ![A CodeLens line above a comment with the first line of the translation, and the whole translation in a card](docs/images/codelens.png)
 
@@ -144,7 +144,8 @@ In Zed, these settings sit next to `provider` in `initialization_options`. In VS
 | `source_language` | `translationLsp.sourceLanguage` | `auto` | The language of the original text. With `auto`, the model identifies it. |
 | `features.comment_hover` | `translationLsp.features.commentHover` | `true` | Whether Hover over a comment starts a translation. |
 | `features.automatic_selection` | `translationLsp.features.automaticSelection` | `true` | Whether a stable Markdown selection starts a translation in the background. |
-| `hover.header` | `translationLsp.hover.header` | `true` | Whether Hover shows the title `Translation LSP` above a translation. |
+| `features.inline_comment_lens` | `translationLsp.features.inlineCommentLens` | `false` | Whether to show CodeLenses on comments that share a line with code. |
+| `hover.header` | `translationLsp.hover.header` | `false` | Whether Hover shows the title `Translation LSP` above a translation. |
 | `hover.format` | `translationLsp.hover.format` | `markdown` | How Hover shows a translation: `markdown` keeps the formatting the translation writes and shows other characters as written; `text` shows it in a code block. |
 
 `features` can also turn each way of translating on or off for one language. See [Translation languages](docs/configuration.md#translation-languages), [Features](docs/configuration.md#features), and [Hover](docs/configuration.md#hover).
@@ -159,7 +160,7 @@ In Zed, these settings sit next to `provider` in `initialization_options`. In VS
 | `Translate selection to …` | This Code Action translates the selection immediately, also after a background failure. When it is done, Hover over the selection to read it. |
 | Word lookup | Select up to three words or one identifier on one line. Hover shows a dictionary entry that the model writes. The DeepL API, Google Cloud Translation, and PLaMo Translate translate it instead. |
 | `… and open in tab` | In Markdown or Plain Text, this Code Action opens the translation of the selection in a separate document, or of the whole document when nothing is selected. |
-| CodeLens | Comments get `Translate \| Settings`, and translated ranges show the first line of the translation. Click it to read all of it: Zed opens a card, and VS Code opens the text under that line. In Zed, enable CodeLens with `"code_lens": "on"`; in VS Code, it is on by default. |
+| CodeLens | By default, comments that share a line with code have no CodeLens. Other comments get `Translate \| Settings`, and translated ranges show the first line of the translation. Click it to read all of it: Zed opens a card, and VS Code opens the text under that line. In Zed, enable CodeLens with `"code_lens": "on"`; in VS Code, it is on by default. |
 | Cancel | Place the cursor in a range and choose `Cancel translation of lines …` from Code Actions, or choose `Cancel all translations`. |
 | Delete | Use the delete button on a translation (Zed: `Delete translation` on the card; VS Code: `Delete` above the opened text), the `Settings` menu of a comment's CodeLens, or Code Actions in Markdown and Plain Text. |
 

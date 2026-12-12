@@ -14,7 +14,7 @@ Translation LSPは、ZedとVS CodeでコードのコメントとMarkdownの文�
 
 - **Markdownの選択:** Markdownの文章を選択するとバックグラウンドで翻訳し、その範囲のホバーで訳文を読めます。
 
-- **CodeLens:** CodeLensを有効にすると、訳文の1行目がコメントの上に出ます。クリックすると全体を読めます。
+- **CodeLens:** CodeLensを有効にすると、コメントの上に訳文の1行目が出ます。クリックすると全体を読めます。コードと同じ行にあるコメントでは既定で非表示です。
 
   ![コメントの上のCodeLensの行に出た訳文の1行目と、カードに表示した訳文の全体](docs/images/codelens.png)
 
@@ -144,7 +144,8 @@ Zedでは、`initialization_options` の中で `provider` と並べて書きま�
 | `source_language` | `translationLsp.sourceLanguage` | `auto` | 原文の言語です。`auto` ではモデルが判別します。 |
 | `features.comment_hover` | `translationLsp.features.commentHover` | `true` | コメントへのホバーで翻訳を始めるかどうかです。 |
 | `features.automatic_selection` | `translationLsp.features.automaticSelection` | `true` | Markdownの選択が安定したときにバックグラウンドで翻訳を始めるかどうかです。 |
-| `hover.header` | `translationLsp.hover.header` | `true` | ホバーで訳文の上に見出しの `Translation LSP` を表示するかどうかです。 |
+| `features.inline_comment_lens` | `translationLsp.features.inlineCommentLens` | `false` | コードと同じ行にあるコメントにもCodeLensを表示するかどうかです。 |
+| `hover.header` | `translationLsp.hover.header` | `false` | ホバーで訳文の上に見出しの `Translation LSP` を表示するかどうかです。 |
 | `hover.format` | `translationLsp.hover.format` | `markdown` | ホバーでの訳文の表示です。`markdown` は訳文が書いた書式を生かし、ほかの文字を書かれたとおりに表示します。`text` はコードブロックの中に表示します。 |
 
 `features` では、翻訳の始め方ごとのオンとオフを言語ごとにも切り替えられます。[翻訳する言語](docs/ja/configuration.md#翻訳する言語)、[機能の切り替え](docs/ja/configuration.md#機能の切り替え)、[ホバーの表示](docs/ja/configuration.md#ホバーの表示)を参照してください。
@@ -159,7 +160,7 @@ Zedでは、`initialization_options` の中で `provider` と並べて書きま�
 | `Translate selection to …` | このコードアクションは、選択範囲をすぐに翻訳します。バックグラウンド翻訳が失敗したあとにも使えます。終わったら、選択範囲でホバーを開いて訳文を読みます。 |
 | 単語の意味を調べる | 1行で3語以下の語句か識別子1つを選択します。ホバーには、モデルが書いた単語の説明が出ます。DeepL API、Google Cloud Translation、PLaMo Translateでは、意味を調べずに翻訳します。 |
 | `… and open in tab` | Markdownまたはプレーンテキストでは、このコードアクションで選択範囲の訳文を別の文書に開けます。選択がない場合は文書全体を翻訳します。 |
-| CodeLens | コメントに `Translate \| Settings` を、翻訳済みの範囲に訳文の1行目を表示します。クリックすると全体を読めます。Zedはカードに、VS Codeはその行の下に開きます。Zedでは `"code_lens": "on"` が必要です。VS Codeでは既定で有効です。 |
+| CodeLens | 既定では、コードと同じ行にあるコメントには表示しません。ほかのコメントに `Translate \| Settings` を、翻訳済みの範囲に訳文の1行目を表示します。クリックすると全体を読めます。Zedはカードに、VS Codeはその行の下に開きます。Zedでは `"code_lens": "on"` が必要です。VS Codeでは既定で有効です。 |
 | 取り消し | 範囲にカーソルを置いてコードアクションの `Cancel translation of lines …` を選ぶか、`Cancel all translations` を選びます。 |
 | 削除 | 訳文の削除ボタン（Zedはカードの `Delete translation`、VS Codeは開いた訳文の上の「削除」）、コメントのCodeLensの `Settings` メニュー、Markdownとプレーンテキストのコードアクションを使います。 |
 

@@ -29,10 +29,11 @@
           "automatic_selection": true,
           "selection_action": true,
           "document_action": true,
-          "comment_lens": true
+          "comment_lens": true,
+          "inline_comment_lens": false
         },
         "hover": {
-          "header": true,
+          "header": false,
           "format": "markdown"
         },
         "translation_limits": {
@@ -97,7 +98,7 @@ DeepL API、Google Cloud Translation、PLaMo Translateは指示文を受け付�
 
 ## 機能の切り替え
 
-`features` は、翻訳を始める機能とコメントのCodeLensの行を、すべての言語または言語ごとに切り替えます。切り替えの値はすべて真偽値で、既定値は `true` です。
+`features` は、翻訳を始める機能とコメントのCodeLensの行を、すべての言語または言語ごとに切り替えます。各設定には `true` か `false` を指定します。既定値は `inline_comment_lens` だけが `false` で、ほかはすべて `true` です。
 
 | Zed（`initialization_options`） | VS Code | 切り替える機能 | 言語ID |
 | --- | --- | --- | --- |
@@ -107,9 +108,10 @@ DeepL API、Google Cloud Translation、PLaMo Translateは指示文を受け付�
 | `features.selection_action` | `translationLsp.features.selectionAction` | コードアクションの `Translate selection to …`。 | 下の表のすべての言語ID |
 | `features.document_action` | `translationLsp.features.documentAction` | コードアクションの `Translate selection to … and open in tab` と `Translate document to … and open in tab`。 | `markdown`、`plaintext` |
 | `features.comment_lens` | `translationLsp.features.commentLens` | 訳文、失敗、翻訳中のどれもないコメントの[CodeLens](usage.md#codelens)の行。 | 下の表の `markdown` と `plaintext` を除くすべての言語ID |
+| `features.inline_comment_lens` | `translationLsp.features.inlineCommentLens` | コードと同じ行にあるコメントの[CodeLens](usage.md#codelens)。翻訳済み、失敗、翻訳中の表示も含む。 | 下の表の `markdown` と `plaintext` を除くすべての言語ID |
 | `features.languages` | `translationLsp.features.languages` | 言語IDごとの上書き設定。中身にはスネークケースの機能名を書く。 | — |
 
-`features`、その中の各設定、`languages`、`languages` の中の各言語、言語の中の各設定は、どれも省略できます。ある言語の機能には、`languages.<言語ID>` の値を使います。その値がなければ上位の機能設定の値を使い、それもなければ有効です。
+`features`、その中の各設定、`languages`、`languages` の中の各言語、言語の中の各設定は、どれも省略できます。ある言語の機能には、`languages.<言語ID>` の値を使います。その値がなければ上位の機能設定の値を使い、それもなければその機能の既定値を使います。
 
 次の例は、タブに開く翻訳をすべての言語で止め、コメントのホバーをYAMLとTOMLで止めます（VS Codeでは `translationLsp.features.languages` に `languages` の中身だけを書き、`translationLsp.features.documentAction` を `false` にします）。
 
@@ -198,7 +200,7 @@ VS Codeでは、`javascript`、`kotlin`、`proto`、`hcl` の設定は、VS Code
 
 | Zed（`initialization_options`） | VS Code | 既定値 | 指定できる値 | 動作 |
 | --- | --- | --- | --- | --- |
-| `hover.header` | `translationLsp.hover.header` | `true` | `true`、`false` | `false` にすると、見出しの `Translation LSP`、プロバイダーの注記、その下の区切り線を付けずに訳文を表示します。翻訳の失敗には見出しを付けます。 |
+| `hover.header` | `translationLsp.hover.header` | `false` | `true`、`false` | `true` にすると、訳文の上に見出しの `Translation LSP`、プロバイダーの注記があればその注記、区切り線を表示します。翻訳の失敗には常に見出しを付けます。 |
 | `hover.format` | `translationLsp.hover.format` | `"markdown"` | `"markdown"`、`"text"` | `"markdown"` は、訳文が書いた書式を生かし、ほかの文字を書かれたとおりに表示します。`"text"` は、訳文をコードブロックの中に書かれたとおりに表示します。単語の説明は、どちらでも書式を付けて表示します。[ホバーでの訳文の表示](usage.md#ホバーでの訳文の表示)を参照してください。 |
 
 `hover` の中のほかの設定や、ほかの値は、設定エラーになります。

@@ -26,6 +26,11 @@ const properties: Record<string, Record<string, unknown>> = Object.assign(
   ...manifest.contributes.configuration.map((group) => group.properties),
 );
 
+test("inline comment CodeLenses and the Hover header are off by default", () => {
+  expect(properties[`${SECTION}.features.inlineCommentLens`].default).toBe(false);
+  expect(properties[`${SECTION}.hover.header`].default).toBe(false);
+});
+
 test("every localized key of the manifest is in both languages, and no other", () => {
   const used = new Set(
     JSON.stringify(manifest)

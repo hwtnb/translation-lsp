@@ -76,7 +76,7 @@ Automatic Markdown selections, `Translate selection to …`, and `… and open i
 
 ## How Hover shows a translation
 
-Hover shows a header above the translation: in Zed, `Translation LSP` as a quote followed by a rule; in VS Code, a globe icon and `Translation LSP` without a quote, followed by a rule. With `hover.header` (`translationLsp.hover.header`) set to `false`, Hover shows only the translation. See [Hover](configuration.md#hover).
+By default, Hover shows just the translation. Set `hover.header` (`translationLsp.hover.header`) to `true` to add the title `Translation LSP` and a rule above the translation. Zed shows the title as a quote and VS Code adds a globe icon. Failures always have a heading. See [Hover](configuration.md#hover).
 
 The translation of a comment, of a selection in code, or of Plain Text shows as Markdown that keeps this formatting of the translation:
 
@@ -122,6 +122,12 @@ Reopening the same cached tab translation reuses its temporary file and focuses 
 
 CodeLens shows short commands on a line above text, separated by `|`. In Zed, enable it with `"code_lens": "on"` in `settings.json` (Zed's default is `"off"`). In VS Code, CodeLens is on by default.
 
+By default, a comment has no CodeLens if code precedes it on its first line or follows it on its last line, as in `x(); // note` or `/* note */ x();`. This also applies to tags and other comments on the same line. Set [`features.inline_comment_lens`](configuration.md#features) (`translationLsp.features.inlineCommentLens`) to `true` to treat these comments like other comments.
+
+When the line is hidden, CodeLens shows no translation, failure, progress, or `Settings` for that comment. This includes selections entirely inside it. A selection that extends into the code still gets its line.
+
+For a comment with its CodeLens hidden, you can still read the translation on Hover. You lose the option to open it in a Zed card or below the line in VS Code and delete it individually there. Use Code Actions to cancel a translation or retry a failure. `Cancel all translations` stops all work in progress.
+
 | Where | Line |
 | --- | --- |
 | A code comment with no translation | `Translate \| Settings` |
@@ -134,9 +140,9 @@ CodeLens shows short commands on a line above text, separated by `|`. In Zed, en
 
 Translated, failed, and running ranges come from comment Hover, selections, and `Translate`; tab translations get no line. Editing the document removes the lines of the ranges whose translations it invalidates. How a line kept after an edit behaves is described under [CodeLens lines after an edit](behavior.md#codelens-lines-after-an-edit).
 
-In code, a comment with no translation, failure, or translation in progress shows the translation kept for its text, if the server has one. It can come from the same comment at another place or in another document, from before an edit that left the comment as it was, or, with [`disk_cache`](configuration.md#disk-cache), from before a restart.
+With a ready provider and `comment_lens` on, the server looks for saved translations when the editor asks for CodeLenses. It checks comments with no translation, failure, or work in progress, including inline comments whose CodeLens is hidden. The same text may have been translated elsewhere, before an edit, or, with [`disk_cache`](configuration.md#disk-cache), before a restart.
 
-The translation appears on the comment's line a moment after the editor asks for the CodeLenses. Hover then shows it, and deleting removes it, as if the comment had been translated at that place. This needs a ready provider and `comment_lens` on. A comment longer than `translation_limits.input_kib.hover` is not looked up, and neither is one found already in the target language, which keeps `Translate`.
+Once the lookup finishes, Hover shows the saved translation even with `comment_hover` off. If the comment has a CodeLens line, the translation also appears there. Deleting it works as if the comment had been translated at that place. The server skips comments longer than `translation_limits.input_kib.hover` and those already found to be in the target language. The latter keep `Translate` on any visible line.
 
 Click the first line of a translation to read all of it, or `Translation failed` to read the reason. How it opens differs between the two editors:
 
@@ -153,7 +159,7 @@ In Zed, `Settings` and provider account menus open as cards. In VS Code, they op
 
 Turning automatic translation off stops comment Hover, symbol Hover, and automatic Markdown selection from starting translations until the language server restarts, and cancels translations they started that nothing else asked for. Completed range translations still appear on Hover. Symbol Hover shows no translation, including saved results. `Translate`, Code Actions, and tab translations keep working. `Auto-translate: On` above Markdown and Plain Text turns it off the same way, and then reads `Auto-translate: Off`.
 
-In a file with many comments, each comment gets a line. With [`features.comment_lens`](configuration.md#features) (`translationLsp.features.commentLens`) set to `false`, comments without a translation, a failure, or one in progress get no line, and the menu moves above the first line, as in Markdown.
+With [`features.comment_lens`](configuration.md#features) (`translationLsp.features.commentLens`) set to `false`, comments without a translation, a failure, or one in progress get no line, and the menu moves above the first line, as in Markdown. Turning on `inline_comment_lens` alone then shows only translations, failures, and work in progress on inline comments.
 
 ## Status and notifications
 
@@ -186,7 +192,11 @@ To retry a failed range without selecting its text again, place the cursor insid
 
 ### Deleting cached translations
 
-Use the opened translation (Zed: `Delete translation` on the card; VS Code: `Delete` above the opened text) to delete one range, or the `Settings` menu in code to delete a document's results or all cached translations. In Markdown and Plain Text, Code Actions offer these three commands when the provider is ready and no account operation is in progress:
+Use the opened translation (Zed: `Delete translation` on the card; VS Code: `Delete` above the opened text) to delete one range, or the `Settings` menu in code to delete a document's results or all cached translations.
+
+If a code file has no CodeLens lines, there is no `Settings` menu from which to choose `Delete translations of this document`. If all comments share a line with code and `comment_lens` is on, turn on `inline_comment_lens` to open the menu from one of those comments.
+
+In Markdown and Plain Text, Code Actions offer these three commands when the provider is ready and no account operation is in progress:
 
 - `Delete translation of lines N-M` when the selection is empty and the cursor is in a translated or failed range. When ranges overlap, the action chooses the newest translation Hover can display, then the newest failure if there is no translation.
 - `Delete translations of this document` when the current document has cached results, when translations are kept in memory by what was sent, or when [`disk_cache`](configuration.md#disk-cache) is enabled. It is not offered after the server lost the text of the document to an edit it could not apply, as it could then delete nothing; `Delete all cached translations` still is.

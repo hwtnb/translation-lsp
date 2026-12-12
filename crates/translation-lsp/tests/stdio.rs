@@ -702,7 +702,7 @@ fn assert_preview(hover: &Value, original: &str, translation: &str, range: &Valu
         !text.contains(original),
         "Original must stay in the editor: {text}"
     );
-    let (body, tags) = shown(text.strip_prefix(MOCK_HEADER).unwrap());
+    let (body, tags) = shown(text);
     // The samples write no formatting but code spans.
     assert_eq!(body.trim_end(), translation.replace('`', ""), "{text}");
     assert!(tags.is_empty(), "{tags:?} in {text}");
@@ -1421,8 +1421,11 @@ fn comment_code_lens_response_keeps_its_json_shape_across_edits_and_reopens() {
 
     let changed = "fn f() {} /* 🚀 */";
     client.change(uri, 2, json!([{"text": changed}]));
+    assert_eq!(result(&mut client), json!([]));
+    // Leave the comment in the same position, with just indentation before it.
+    client.change(uri, 3, json!([{"text": "          /* 🚀 */"}]));
     let range = json!({"start": {"line": 0, "character": 10}, "end": {"line": 0, "character": 18}});
-    assert_eq!(result(&mut client), expected(range, 2, 1));
+    assert_eq!(result(&mut client), expected(range, 3, 1));
 
     client.close(uri);
     assert_eq!(result(&mut client), json!([]));
@@ -1747,6 +1750,275 @@ fn comment_lens_off_leaves_lines_only_on_translated_comments_and_the_menu_on_top
     assert_eq!(
         lens_titles(&lenses(&mut client, uri)),
         ["Translate", "Settings"]
+    );
+    client.finish(true);
+}
+
+#[test]
+fn comment_and_inline_lens_switches_control_empty_and_translated_ranges() {
+    let uri = "file:///switches.rs";
+    let source =
+        "// A request that waits to be sent.\nx(); // The address that the request is sent to.";
+    let ordinary = range_for(source, "// A request that waits to be sent.");
+    let inline = range_for(source, "// The address that the request is sent to.");
+    let top = json!({"line": 0, "character": 0});
+    let menu = json!({"start": top, "end": top});
+    let first = &["送られるのを待つ要求。", "Settings"][..];
+    let second = &["要求を送る先のアドレス。", "Settings"][..];
+    for (comment_lens, inline_lens) in [(true, false), (true, true), (false, false), (false, true)]
+    {
+        let features = json!({"comment_lens": comment_lens, "inline_comment_lens": inline_lens});
+        let mut client =
+            Client::configured_documents(&[], false, false, json!({"features": features}), true);
+        client.open(uri, "rust", source, 1);
+        for translated in [false, true] {
+            if translated {
+                for range in [&ordinary, &inline] {
+                    let hover = client.hover(uri, range["start"].clone());
+                    assert_eq!(hover["range"], *range);
+                }
+            }
+            let found = lenses(&mut client, uri);
+            let titles = |range: &Value| {
+                found
+                    .iter()
+                    .filter(|lens| lens["range"] == *range)
+                    .map(|lens| lens["command"]["title"].as_str().unwrap())
+                    .collect::<Vec<_>>()
+            };
+            let empty = &[][..];
+            let menu_titles = &["Translation LSP: Auto-translate: On", "Zed settings"][..];
+            let untranslated = &["Translate", "Settings"][..];
+            let (normal, shared) = match (comment_lens, inline_lens, translated) {
+                (true, false, false) => (untranslated, empty),
+                (true, true, false) => (untranslated, untranslated),
+                (false, _, false) => (empty, empty),
+                (_, false, true) => (first, empty),
+                (_, true, true) => (first, second),
+            };
+            let above = if comment_lens { empty } else { menu_titles };
+            assert_eq!(titles(&menu), above);
+            assert_eq!(titles(&ordinary), normal);
+            assert_eq!(titles(&inline), shared);
+            assert_eq!(found.len(), above.len() + normal.len() + shared.len());
+        }
+        client.finish(true);
+    }
+}
+
+#[test]
+fn inline_comment_lenses_use_the_language_override_and_the_whole_group() {
+    let mut client = Client::configured(
+        &[],
+        false,
+        false,
+        json!({"features":{"languages":{"rust":{"inline_comment_lens":true}}}}),
+    );
+    for (uri, language, source, visible) in [
+        ("file:///a.rs", "rust", "x(); // note", Some("// note")),
+        ("file:///a.py", "python", "x() # note", None),
+        (
+            "file:///a.js",
+            "javascript",
+            "x();\u{2028}// first\n// second",
+            None,
+        ),
+        (
+            "file:///a.php",
+            "php",
+            "<?php\n// first\n// second ?>",
+            None,
+        ),
+        (
+            "file:///b.php",
+            "php",
+            "<?php\n// first\n// second\n?>",
+            Some("// first\n// second"),
+        ),
+    ] {
+        client.open(uri, language, source, 1);
+        let found = lenses(&mut client, uri);
+        if let Some(comment) = visible {
+            assert_eq!(lens_titles(&found), ["Translate", "Settings"]);
+            let range = range_for(source, comment);
+            assert!(found.iter().all(|lens| lens["range"] == range));
+        } else {
+            assert!(found.is_empty(), "{found:?}");
+        }
+    }
+    client.finish(true);
+}
+
+#[test]
+fn the_first_inline_translation_in_progress_leaves_only_the_top_menu_with_both_switches_off() {
+    let uri = "file:///first.rs";
+    let source = "x(); // A request that waits to be sent.";
+    let range = range_for(source, "// A request that waits to be sent.");
+    let mut client = Client::configured_documents(
+        &["--mock-delay-ms", "1000"],
+        false,
+        false,
+        json!({"features": {"comment_lens": false, "inline_comment_lens": false}}),
+        true,
+    );
+    client.open(uri, "rust", source, 1);
+    let id = client.request_hover(uri, range["start"].clone());
+    let found = lenses(&mut client, uri);
+    assert_eq!(
+        lens_titles(&found),
+        ["Translation LSP: Auto-translate: On", "Zed settings"]
+    );
+    let top = json!({"line": 0, "character": 0});
+    assert!(
+        found
+            .iter()
+            .all(|lens| lens["range"] == json!({"start": top, "end": top}))
+    );
+    let actions = client.actions(uri, range.clone());
+    assert!(
+        actions
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|action| action["command"]["command"] == "translation-lsp.cancel-range")
+    );
+    assert_eq!(client.receive(id, TIMEOUT).unwrap()["range"], range);
+    client.finish(true);
+}
+
+#[test]
+fn hidden_inline_work_keeps_hover_cancel_retry_and_the_failure_heading() {
+    let uri = "file:///hidden.rs";
+    let source = "x(); // A request that waits to be sent.";
+    let range = range_for(source, "// A request that waits to be sent.");
+    let cursor = json!({"start":range["start"], "end":range["start"]});
+    for hover in [json!({}), json!({"header": true})] {
+        let mut client = Client::configured(
+            &["--mock-delay-ms", "500", "--mock-fail"],
+            false,
+            false,
+            json!({"hover": hover}),
+        );
+        client.open(uri, "rust", source, 1);
+        let id = client.request_hover(uri, range["start"].clone());
+        assert!(lenses(&mut client, uri).is_empty());
+        let actions = client.actions(uri, cursor.clone());
+        assert!(
+            actions
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|a| a["command"]["command"] == "translation-lsp.cancel-range")
+        );
+        assert_error(client.receive(id, TIMEOUT), -32803);
+        assert!(lenses(&mut client, uri).is_empty());
+        let failure = client.hover(uri, range["start"].clone());
+        assert!(
+            failure["contents"]["value"]
+                .as_str()
+                .unwrap()
+                .starts_with("> **Translation LSP: translation failed**")
+        );
+        let actions = client.actions(uri, cursor.clone());
+        assert!(
+            actions
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|a| a["command"]["command"] == "translation-lsp.retry")
+        );
+        client.finish(true);
+    }
+}
+
+#[test]
+fn inline_lenses_hide_only_selections_fully_inside_the_comment() {
+    let uri = "file:///selection.rs";
+    let source = "x(); // Note: A request that waits to be sent.";
+    let mut client = Client::new(&[]);
+    client.open(uri, "rust", source, 1);
+    let part = range_for(source, "A request that waits to be sent.");
+    let action = client.action(uri, part.clone());
+    ready(&mut client, action);
+    assert!(lenses(&mut client, uri).is_empty());
+    assert_eq!(client.hover(uri, part["start"].clone())["range"], part);
+
+    // The mock rejects this selection. Its failure and Retry must be visible.
+    let across = range_for(source, "x(); // Note:");
+    let action = client.action(uri, across.clone());
+    let id = client.execute(action);
+    assert!(client.receive(id, TIMEOUT).unwrap().is_null());
+    assert_eq!(client.notice()["type"], 1);
+    let found = lenses(&mut client, uri);
+    assert_eq!(
+        lens_titles(&found),
+        ["Translation failed", "Retry", "Settings"]
+    );
+    assert!(found.iter().all(|lens| lens["range"] == across));
+    client.finish(true);
+}
+
+#[cfg(not(windows))]
+#[test]
+fn a_lens_lookup_restores_a_hidden_inline_translation_from_disk_before_hover() {
+    use std::time::SystemTime;
+
+    let uri = "file:///stored.rs";
+    let source =
+        "x(); // A request that waits to be sent.\n// The address that the request is sent to.";
+    let start = range_for(source, "// A request that waits to be sent.")["start"].clone();
+    let home = Home::new();
+    let mut options = json!({"disk_cache": {"enabled": true}});
+    let mut client = Client::configured_in(&[], false, false, options.clone(), false, home.clone());
+    client.open(uri, "rust", source, 1);
+    let hover = client.hover(uri, start.clone());
+    assert!(!hover.is_null());
+    client.finish(true);
+    let path = fs::read_dir(home.translations())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    // A successful read marks a translation older than an hour as used.
+    let old = SystemTime::now() - Duration::from_secs(7200);
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+    let modified = || fs::metadata(&path).unwrap().modified().unwrap();
+    let before = modified();
+
+    let mut client = Client::configured_in(&[], false, false, options.clone(), false, home.clone());
+    client.open(uri, "rust", source, 1);
+    let other = range_for(source, "// The address that the request is sent to.");
+    assert!(!client.hover(uri, other["start"].clone()).is_null());
+    client.finish(true);
+
+    options["features"] = json!({"comment_hover": false});
+    let mut client = Client::configured_in(&["--mock-fail"], false, false, options, false, home);
+    client.open(uri, "rust", source, 1);
+    assert!(client.hover(uri, start.clone()).is_null());
+    assert_eq!(
+        lens_titles(&lenses(&mut client, uri)),
+        ["Translate", "Settings"]
+    );
+    // The other comment follows the inline one in the same lookup.
+    let found = lenses_until(&mut client, uri, "the stored translation", |titles| {
+        titles.contains(&"要求を送る先のアドレス。")
+    });
+    assert_eq!(
+        lens_titles(&found),
+        ["要求を送る先のアドレス。", "Settings"]
+    );
+    assert!(found.iter().all(|lens| lens["range"] == other));
+    assert!(modified() > before);
+    assert_eq!(client.hover(uri, start), hover);
+    assert_eq!(
+        lens_titles(&lenses(&mut client, uri)),
+        ["要求を送る先のアドレス。", "Settings"]
     );
     client.finish(true);
 }
@@ -2446,7 +2718,6 @@ fn a_selected_term_is_shown_as_a_dictionary_entry() {
         assert_eq!(
             hover["contents"]["value"],
             concat!(
-                "> **Translation LSP**\n>\n> Mock translation (fixed sample)\n\n---\n\n",
                 "**retry\\_count** — 識別子\n\n1. 再試行の回数\n\n",
                 "retry (再試行) + count (回数) → 再試行した回数\n\n",
                 "*Example:* The retry\\_count value is preserved. — retry\\_count の値は保持される。\n"
@@ -4177,13 +4448,13 @@ fn hover_settings_choose_the_header_and_the_format() {
     let range = json!({"start":{"line":0,"character":0},"end":{"line":1,"character":32}});
     let translation = format!("@brief {COMMENT_JA}");
     for (hover, body) in [
-        (json!({}), format!("{MOCK_HEADER}\\@brief {COMMENT_JA}")),
+        (json!({}), format!("\\@brief {COMMENT_JA}")),
         (
-            json!({"header": false, "format": "markdown"}),
-            format!("\\@brief {COMMENT_JA}"),
+            json!({"header": true, "format": "markdown"}),
+            format!("{MOCK_HEADER}\\@brief {COMMENT_JA}"),
         ),
         (
-            json!({"format": "text"}),
+            json!({"header": true, "format": "text"}),
             format!("{MOCK_HEADER}```text\n{translation}\n```"),
         ),
         (
@@ -4243,7 +4514,12 @@ fn python_docstring_and_comment_hover_use_canonical_bodies() {
 
 #[test]
 fn language_samples_expose_their_comment_groups() {
-    let mut client = Client::new(&[]);
+    let mut client = Client::configured(
+        &[],
+        false,
+        false,
+        json!({"features": {"inline_comment_lens": true}}),
+    );
     for (uri, language, source) in [
         ("file:///comment.js", "javascript", sample!("comment.js")),
         ("file:///comment.jsx", "javascript", sample!("comment.jsx")),
@@ -4770,7 +5046,12 @@ fn elixir_sample_translates_its_comments_and_docs() {
 
 #[test]
 fn erlang_sample_translates_its_comments_and_docs() {
-    let mut client = Client::new(&[]);
+    let mut client = Client::configured(
+        &[],
+        false,
+        false,
+        json!({"features": {"inline_comment_lens": true}}),
+    );
     let uri = "file:///comment.erl";
     let source = sample!("comment.erl");
     let doc = concat!(
@@ -5682,7 +5963,7 @@ fn button(shown: &Value, index: usize) -> Value {
 #[test]
 fn a_client_that_names_show_translation_gets_the_translation_without_a_card() {
     let uri = "file:///named.rs";
-    let mock = json!({"provider": {"name": "mock"}});
+    let mock = json!({"provider": {"name": "mock"}, "hover": {"header": true}});
     let mut client = named_client(&[], every_name(), false, mock);
     client.open(uri, "rust", COMMENT_DOCUMENT, 1);
     let range = range_for(COMMENT_DOCUMENT, COMMENT);
@@ -6144,7 +6425,7 @@ fn icon_names_of_a_translation_show_as_written_only_where_the_client_draws_icons
     let range = range_for(document, comment);
     let first_line = translation.lines().next().unwrap();
 
-    let mock = json!({"provider": {"name": "mock"}});
+    let mock = json!({"provider": {"name": "mock"}, "hover": {"header": true}});
     let mut client = named_client(&[], every_name(), false, mock);
     client.open(uri, "rust", document, 1);
     let hover = client.hover(uri, range["start"].clone());
@@ -6180,7 +6461,7 @@ fn icon_names_of_a_translation_show_as_written_only_where_the_client_draws_icons
     let hover = client.hover(uri, range["start"].clone());
     let value = hover["contents"]["value"].as_str().unwrap();
     assert!(
-        value.starts_with("> **Translation LSP**") && !value.contains('\u{2060}'),
+        !value.contains('\u{2060}') && shown(value).0.trim_end() == translation.replace('`', ""),
         "{value}"
     );
     assert_eq!(lens_titles(&lenses(&mut client, uri))[0], first_line);
@@ -6280,10 +6561,7 @@ fn symbol_hover(translations: &[&str]) -> Value {
     json!({
         "contents": {
             "kind": "markdown",
-            "value": format!(
-                "$(globe) Translation LSP\n\nMock translation (fixed sample)\n\n---\n\n{}",
-                translations.join("\n\n")
-            )
+            "value": translations.join("\n\n")
         }
     })
 }
@@ -6344,6 +6622,19 @@ fn a_description_is_sent_once_and_shown_as_markdown_without_a_range() {
     assert!(client.symbol(NAME, &[SIGNATURE, ""]).is_null());
     assert!(client.symbol(NAME, &[]).is_null());
     assert_eq!(client.finish_counting(), 1);
+}
+
+#[test]
+fn symbol_hover_shows_one_header_for_two_translations() {
+    let mut client = symbol_client(&[], json!({"hover": {"header": true}}));
+    let shown = client.symbol(NAME, &[WAITING, ADDRESS]);
+    assert_eq!(
+        shown["contents"]["value"],
+        format!(
+            "$(globe) Translation LSP\n\nMock translation (fixed sample)\n\n---\n\n{WAITING_JA}\n\n{ADDRESS_JA}"
+        )
+    );
+    assert_eq!(client.finish_counting(), 2);
 }
 
 #[test]
