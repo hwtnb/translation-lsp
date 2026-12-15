@@ -38,8 +38,8 @@ export type Execute = (command: string, args: unknown[] | undefined) => Promise<
 
 /**
  * Shows a translation in a comment thread under its range, one at a time, with
- * buttons that copy it, run the server's actions, and close it. An edit of its
- * document closes it.
+ * buttons that copy it, run the server's actions, and close it. Showing it
+ * again or an edit of its document closes it.
  */
 export class TranslationThreads implements vscode.Disposable {
   private readonly controller = vscode.comments.createCommentController(
@@ -66,7 +66,9 @@ export class TranslationThreads implements vscode.Disposable {
 
   /**
    * Opens `shown` under its range, if its document is open at the version
-   * that it belongs to: one that came after an edit belongs to no text.
+   * that it belongs to: one that came after an edit belongs to no text. If the
+   * same translation is expanded there already, it closes instead; a collapsed
+   * one opens again.
    */
   show(shown: Shown): void {
     const uri = vscode.Uri.parse(shown.uri);
@@ -77,7 +79,14 @@ export class TranslationThreads implements vscode.Disposable {
       return;
     }
 
+    const visible =
+      this.open !== undefined &&
+      this.open.thread.collapsibleState === vscode.CommentThreadCollapsibleState.Expanded &&
+      isSameTranslation(this.open.shown, shown);
     this.close();
+    if (visible) {
+      return;
+    }
     const { start, end } = shown.range;
     const range = new vscode.Range(start.line, start.character, end.line, end.character);
     const body = new vscode.MarkdownString(shown.markdown, true);
@@ -143,6 +152,24 @@ export class TranslationThreads implements vscode.Disposable {
       subscription.dispose();
     }
   }
+}
+
+/**
+ * Whether `a` and `b` show the same text at the same place. A new text or a
+ * failure that became a translation is not the same.
+ */
+function isSameTranslation(a: Shown, b: Shown): boolean {
+  const [x, y] = [a.range, b.range];
+  return (
+    a.uri === b.uri &&
+    a.version === b.version &&
+    x.start.line === y.start.line &&
+    x.start.character === y.start.character &&
+    x.end.line === y.end.line &&
+    x.end.character === y.end.character &&
+    a.failed === b.failed &&
+    a.text === b.text
+  );
 }
 
 /** The comment author name with the target language in VS Code's display language. */

@@ -147,7 +147,7 @@ Once the lookup finishes, Hover shows the saved translation even with `comment_h
 Click the first line of a translation to read all of it, or `Translation failed` to read the reason. How it opens differs between the two editors:
 
 - **Zed:** Opens a card that stays until you close it, with `Retry translating this text` and `Delete translation`. `Retry translating this text` replaces the CodeLens line without a ready message. Zed's copy button copies the text as Markdown, with backslashes before symbols and `---` lines before and after it.
-- **VS Code:** Opens the text under that line in place of a card, titled `Translation LSP: <language>` (such as `Translation LSP: Japanese`; the name follows VS Code's display language, or falls back to the configured target). Its buttons copy, retry, delete, and close it. Editing the document or opening another translation closes it.
+- **VS Code:** Opens the text under that line in place of a card, titled `Translation LSP: <language>` (such as `Translation LSP: Japanese`; the name follows VS Code's display language, or falls back to the configured target). Its buttons copy, retry, delete, and close it. Clicking the first line of the translation or `Translation failed` again closes it, or opens it again if you collapsed it. Editing the document or opening another translation also closes it.
 
 In VS Code, the opened text shows about the first 100,000 characters, while `Copy` holds the full translation as it came (or a dictionary entry as Markdown).
 
