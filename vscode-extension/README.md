@@ -64,7 +64,7 @@ There is no package for Alpine Linux or other Linux distributions with musl, nor
 
 In a remote window, such as over SSH, in a container, or in WSL, the extension and its server run on the remote machine by default, and VS Code installs the package for the remote machine's system. The table above applies to that machine.
 
-To start a server that you built, set `Server: Path` to its absolute path. The extension then starts that server in place of its own. On a system without a package, VS Code does not install the extension from the Marketplace. There, build the extension and install it from its VSIX file, as described under [VS Code extension](https://github.com/hwtnb/translation-lsp/blob/main/docs/development/README.md#vs-code-extension), and set `Server: Path` to a server that you [built from source](https://github.com/hwtnb/translation-lsp#build-the-server-from-source).
+To start a server that you built, set `Server: Path` to its absolute path. The extension then starts that server in place of its own. On a system without a package, VS Code does not install the extension from the Marketplace or Open VSX. There, build the extension and install it from its VSIX file, as described under [VS Code extension](https://github.com/hwtnb/translation-lsp/blob/main/docs/development/README.md#vs-code-extension), and set `Server: Path` to a server that you [built from source](https://github.com/hwtnb/translation-lsp#build-the-server-from-source).
 
 ## Documentation
 

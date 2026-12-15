@@ -48,7 +48,7 @@ If your Zed settings list the language servers of a language, add `"translation-
 
 ### VS Code
 
-Install the Translation LSP extension from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hwtnb.translation-lsp) in VS Code 1.123 or later. The extension holds the server for your system and downloads nothing.
+Install the Translation LSP extension from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hwtnb.translation-lsp) in VS Code 1.123 or later. An editor built from VS Code 1.123 or later that installs extensions from [Open VSX](https://open-vsx.org/extension/hwtnb/translation-lsp) installs the same extension from there. The extension holds the server for your system and downloads nothing.
 
 1. In VS Code's Extensions view, search for `Translation LSP` and install the extension of the publisher `hwtnb`.
 2. Open the Settings editor, search for `Translation LSP`, and choose a provider in `Provider: Name`. Then connect it as described under [Set up a provider](#set-up-a-provider).

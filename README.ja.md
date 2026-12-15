@@ -48,7 +48,7 @@ Zedの設定で言語の言語サーバーを列挙している場合は、そ�
 
 ### VS Code
 
-VS Code 1.123以降では、[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hwtnb.translation-lsp)からTranslation LSPの拡張を入れます。拡張は利用者のシステム用のサーバーを含んでいて、何もダウンロードしません。
+VS Code 1.123以降では、[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hwtnb.translation-lsp)からTranslation LSPの拡張を入れます。[Open VSX](https://open-vsx.org/extension/hwtnb/translation-lsp)から拡張を入れるエディターでは、VS Code 1.123以降を元にしたものなら、同じ拡張をOpen VSXから入れられます。拡張は利用者のシステム用のサーバーを含んでいて、何もダウンロードしません。
 
 1. VS Codeの拡張機能ビューで `Translation LSP` を検索し、発行者が `hwtnb` の拡張を入れます。
 2. 設定エディターで `Translation LSP` を検索し、`Provider: Name` でプロバイダーを選びます。続けて、[プロバイダーの設定](#プロバイダーの設定)のとおりに接続します。

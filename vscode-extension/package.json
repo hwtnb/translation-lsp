@@ -616,6 +616,7 @@
     "@types/node": "^24.19.2",
     "@types/vscode": "~1.120.0",
     "@vscode/vsce": "^4.1.1",
+    "ovsx": "^1.5.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "oxlint-tsgolint": "^7.0.2009",

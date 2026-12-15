@@ -425,7 +425,7 @@ Zedは、次の順で最初に見つかったサーバーを起動します。
 
 ### VS Codeの同梱サーバー
 
-[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hwtnb.translation-lsp)のVS Code拡張パッケージには、利用者のシステム用のサーバーが入っています。`translationLsp.server.path` が空のままなら、拡張は同梱のサーバーを起動し、何もダウンロードしません。
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hwtnb.translation-lsp)と[Open VSX](https://open-vsx.org/extension/hwtnb/translation-lsp)のVS Code拡張パッケージには、利用者のシステム用のサーバーが入っています。`translationLsp.server.path` が空のままなら、拡張は同梱のサーバーを起動し、何もダウンロードしません。
 
 `translationLsp.server.path` を書くと、拡張は同梱のサーバーの代わりにその実行ファイルを起動します。書いた場所からサーバーを起動できないときは、そのことを知らせ、どのサーバーも起動しません。VS Codeはこの値をユーザー設定からだけ読み、ワークスペースの設定からは読みません。
 

@@ -252,15 +252,17 @@ When a dependency of the extension needs a newer compiler than the registry's, d
 
 The [release assets workflow](../../.github/workflows/release-assets.yml) runs the packaging commands for every release target, then makes the VS Code packages from the archives with `package-vscode`. When started with `draft-release` enabled, it creates a draft release that holds the six archives, the six VS Code packages, and `SHA256SUMS`. The extension downloads the server from the GitHub release of its own version, so publish that release before registering the version with Zed.
 
-The [publish workflow](../../.github/workflows/publish-vscode.yml) publishes the VS Code packages of a published release to the Visual Studio Marketplace. Start it by hand with the tag of the release, such as `v1.2.3`, after publishing the draft; it refuses a draft.
+The [publish workflow](../../.github/workflows/publish-vscode.yml) publishes the VS Code packages of a published release to the Visual Studio Marketplace and to Open VSX. Start it by hand with the tag of the release, such as `v1.2.3`, after publishing the draft; it refuses a draft.
 
 Its first job, which cannot publish, downloads the archives, the packages, and `SHA256SUMS` from the release. With the checkout of the tag, `check-release` checks that each matches `SHA256SUMS`, and checks them as `checksums` does. These checks are made by the `xtask` in the source of the tag that is published.
 
-The second job alone may request a token for the Marketplace, and runs no code of the tag. With the checkout that the run started from, it installs the npm packages without their install scripts, takes the six checked packages into a folder outside the checkout, and runs `vsce publish --oidc` on them. A second run waits until the first has ended.
+The other two jobs, one for each registry, alone may request a token, and run no code of the tag. With the checkout that the run started from, each installs the npm packages without their install scripts, takes the six checked packages into a folder outside the checkout, and runs `vsce publish --oidc` or `ovsx publish --trusted-publishing` on them. A failure of one does not stop the other. A second run waits until the first has ended.
 
 The publish workflow uses no secret: the Marketplace accepts it through Trusted Publishing. Before its first run, create a Trusted Publishing policy once on the [publisher management page](https://marketplace.visualstudio.com/manage) of the publisher `hwtnb`. Enter the repository owner `hwtnb`, the repository `translation-lsp`, the workflow `publish-vscode.yml`, and no environment. Renaming the repository or the workflow file needs a new policy.
 
-If a run fails partway, start it again. `--skip-duplicate` makes `vsce` skip each package whose version the Marketplace already has for its target, and publish the others.
+Open VSX accepts the workflow through Trusted Publishing as well. Register it for the extension `hwtnb.translation-lsp` on the [Trusted Publishers](https://open-vsx.org/user-settings/trusted-publishers) page of Open VSX, with the same owner, repository, and workflow, and no environment. Renaming the repository or the workflow file needs a new registration there too.
+
+If a run fails partway, start it again. `--skip-duplicate` makes `vsce` and `ovsx` skip each package whose version the registry already has for its target, and publish the others.
 
 Local success on one OS does not establish success on the others. Before releasing, check the CI results for all three OSes and test both Zed and VS Code on each: install the extension, locate or start the native server, connect, translate a comment, and open and save a document translation.
 

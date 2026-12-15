@@ -425,7 +425,7 @@ A download that does not complete is discarded, and the next start tries again. 
 
 ### Bundled server in VS Code
 
-The [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hwtnb.translation-lsp) package of the VS Code extension holds the server for your system. When `translationLsp.server.path` is empty, the extension starts its bundled server and downloads nothing.
+The packages of the VS Code extension on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hwtnb.translation-lsp) and [Open VSX](https://open-vsx.org/extension/hwtnb/translation-lsp) hold the server for your system. When `translationLsp.server.path` is empty, the extension starts its bundled server and downloads nothing.
 
 When `translationLsp.server.path` is set, the extension starts that executable in place of its bundled server. When the path names no server that can start, the extension reports the problem and starts none. VS Code reads this setting only from user settings, not from a workspace.
 

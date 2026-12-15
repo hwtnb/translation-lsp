@@ -1,9 +1,9 @@
 name: Publish VS Code extension
 
 # Publishes the VS Code packages of a published GitHub release to the Visual
-# Studio Marketplace. The Marketplace trusts this workflow by its file name
-# through Trusted Publishing, so it needs no secret; renaming the file needs
-# a new policy there.
+# Studio Marketplace and to Open VSX. Both trust this workflow by its file
+# name through Trusted Publishing, so it needs no secret; renaming the file
+# needs a new registration at each.
 
 on:
   workflow_dispatch:
@@ -23,8 +23,8 @@ concurrency:
 
 jobs:
   # Checks the release with the code of its tag. This job cannot publish:
-  # only the next one may request a token for the Marketplace, and it runs
-  # no code of the tag.
+  # only the publishing jobs may request a token, and they run no code of
+  # the tag.
   check:
     runs-on: ubuntu-22.04
     timeout-minutes: 20
@@ -111,3 +111,40 @@ jobs:
       - name: Publish to the Visual Studio Marketplace
         working-directory: vscode-extension
         run: npx --no vsce publish --oidc --skip-duplicate --packagePath "$RUNNER_TEMP"/vscode-packages/*.vsix
+
+  # The same steps as the job above, for Open VSX. A failure here does not
+  # stop the Marketplace job.
+  publish-open-vsx:
+    needs: check
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install ovsx
+        working-directory: vscode-extension
+        run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vscode-packages
+          path: ${{ runner.temp }}/vscode-packages
+      - name: Count the packages
+        run: |
+          files=$(find "$RUNNER_TEMP/vscode-packages" -mindepth 1 | wc -l)
+          packages=$(find "$RUNNER_TEMP/vscode-packages" -mindepth 1 -maxdepth 1 -type f -name '*.vsix' | wc -l)
+          if [ "$files" -ne 6 ] || [ "$packages" -ne 6 ]; then
+            echo "::error::Expected the six checked VS Code packages, found $files files"
+            exit 1
+          fi
+      # Each package whose version Open VSX already has for its target is
+      # skipped, as with the Marketplace.
+      - name: Publish to Open VSX
+        working-directory: vscode-extension
+        run: npx --no ovsx publish --trusted-publishing --skip-duplicate --packagePath "$RUNNER_TEMP"/vscode-packages/*.vsix
